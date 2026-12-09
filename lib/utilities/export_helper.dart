@@ -198,6 +198,7 @@ class ExportHelper {
       totalExpense: expense,
       balance: income - expense,
       reportTitle: reportTitle,
+      currencySymbol: provider.currencySymbol,
       isShare: isShare,
     );
   }

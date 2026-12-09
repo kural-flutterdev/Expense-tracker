@@ -1,23 +1,28 @@
-import 'package:expense_trace/models/categories_data.dart';
-import 'package:expense_trace/models/payment_type.dart';
-import 'package:expense_trace/models/transaction.dart';
-import 'package:expense_trace/models/transaction_type.dart';
-import 'package:expense_trace/utilities/transaction_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
-import '../services/ocr_service.dart';
+import '../models/categories_data.dart';
+import '../models/payment_type.dart';
+import '../models/transaction.dart';
+import '../models/transaction_type.dart';
+import '../utilities/app_colors.dart';
+import '../utilities/transaction_provider.dart';
+import 'receipt_scanner_screen.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final String? initialAmount;
   final String? initialTitle;
+  final String? initialCategory;
+  final DateTime? initialDate;
 
   const AddTransactionScreen({
     super.key,
     this.initialAmount,
     this.initialTitle,
+    this.initialCategory,
+    this.initialDate,
   });
 
   @override
@@ -27,26 +32,47 @@ class AddTransactionScreen extends StatefulWidget {
 class _AddTransactionScreenState extends State<AddTransactionScreen> {
   late final TextEditingController _titleController;
   late final TextEditingController _amountController;
+  late final TextEditingController _memoController;
+  final FocusNode _amountFocusNode = FocusNode();
   DateTime _selectedDate = DateTime.now();
   TransactionType _selectedType = TransactionType.expense;
   late Category _selectedCategory;
   PaymentType _selectedPaymentType = PaymentType.upi;
-  final _ocrService = OcrService();
-  bool _isScanning = false;
+  bool _isScanned = false;
+  String _scanMatchPercent = 'High Confidence';
 
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController(text: widget.initialTitle);
-    _amountController = TextEditingController(text: widget.initialAmount);
-    _selectedCategory = getCategoriesByType(TransactionType.expense).first;
+    _amountFocusNode.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _titleController = TextEditingController(text: widget.initialTitle ?? '');
+    _amountController = TextEditingController(text: widget.initialAmount ?? '');
+    _memoController = TextEditingController();
+    _selectedDate = widget.initialDate ?? DateTime.now();
+
+    final categories = getCategoriesByType(TransactionType.expense);
+    _selectedCategory = categories.first;
+
+    if (widget.initialCategory != null) {
+      final match = categoryMap[widget.initialCategory!.toLowerCase()];
+      if (match != null) {
+        _selectedCategory = match;
+      }
+    }
+
+    if (widget.initialAmount != null || widget.initialTitle != null) {
+      _isScanned = true;
+    }
   }
 
   @override
   void dispose() {
-    _ocrService.dispose();
+    _amountFocusNode.dispose();
     _titleController.dispose();
     _amountController.dispose();
+    _memoController.dispose();
     super.dispose();
   }
 
@@ -57,18 +83,109 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     });
   }
 
+  Future<void> _pickDateTime() async {
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2030),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: AppColor.primary,
+              onPrimary: AppColor.onPrimary,
+              surface: AppColor.surfaceContainer,
+              onSurface: AppColor.onSurface,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (pickedDate != null && mounted) {
+      final pickedTime = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay.fromDateTime(_selectedDate),
+        builder: (context, child) {
+          return Theme(
+            data: Theme.of(context).copyWith(
+              colorScheme: const ColorScheme.dark(
+                primary: AppColor.primary,
+                onPrimary: AppColor.onPrimary,
+                surface: AppColor.surfaceContainer,
+                onSurface: AppColor.onSurface,
+              ),
+            ),
+            child: child!,
+          );
+        },
+      );
+
+      if (pickedTime != null && mounted) {
+        setState(() {
+          _selectedDate = DateTime(
+            pickedDate.year,
+            pickedDate.month,
+            pickedDate.day,
+            pickedTime.hour,
+            pickedTime.minute,
+          );
+        });
+      }
+    }
+  }
+
+  Future<void> _launchScanner() async {
+    final result = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ReceiptScannerScreen(),
+      ),
+    );
+
+    if (result != null && mounted) {
+      setState(() {
+        if (result['amount'] != null) {
+          _amountController.text = (result['amount'] as double).toStringAsFixed(2);
+        }
+        if (result['title'] != null) {
+          _titleController.text = result['title'];
+        }
+        if (result['category'] != null) {
+          final cat = categoryMap[result['category'].toString().toLowerCase()];
+          if (cat != null) _selectedCategory = cat;
+        }
+        _isScanned = true;
+        if (result['confidence'] != null) {
+          final conf = result['confidence'];
+          if (conf is double) {
+            _scanMatchPercent = conf > 0 ? '${(conf * 100).toStringAsFixed(1)}%' : 'OCR Match';
+          } else if (conf is String && conf.isNotEmpty) {
+            _scanMatchPercent = conf;
+          }
+        } else {
+          _scanMatchPercent = 'High Confidence';
+        }
+      });
+    }
+  }
+
   Future<void> _saveTransaction() async {
     final amount = double.tryParse(_amountController.text);
-    if (_titleController.text.isEmpty || amount == null || amount <= 0) {
+    final title = _titleController.text.trim();
+
+    if (title.isEmpty || amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please enter valid details")),
+        const SnackBar(content: Text('Please enter a valid merchant name and amount')),
       );
       return;
     }
 
     final transaction = Transaction(
       id: const Uuid().v4(),
-      title: _titleController.text,
+      title: title,
       amount: amount,
       paymentType: _selectedPaymentType,
       categoryLabel: _selectedCategory.label,
@@ -80,301 +197,819 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     if (mounted) Navigator.pop(context);
   }
 
-  Future<void> _scanBill() async {
-    // Choice between Camera and Gallery
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt_rounded),
-              title: const Text('Capture with Camera'),
-              onTap: () => Navigator.pop(context, ImageSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_rounded),
-              title: const Text('Pick from Gallery'),
-              onTap: () => Navigator.pop(context, ImageSource.gallery),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (source == null) return;
-
-    setState(() => _isScanning = true);
-    
-    final result = source == ImageSource.camera 
-        ? await _ocrService.scanBill() 
-        : await _ocrService.pickFromGallery();
-
-    if (mounted) {
-      setState(() => _isScanning = false);
-      if (result != null) {
-        if (result.amount != null) {
-          final amount = result.amount!;
-          _amountController.text = amount % 1 == 0 ? amount.toStringAsFixed(0) : amount.toStringAsFixed(2);
-        }
-        if (result.title != null) {
-          _titleController.text = result.title!;
-        }
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Bill scanned!")),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Scan cancelled or failed.")),
-        );
-      }
-    }
-  }
-
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final categories = getCategoriesByType(_selectedType);
+    final formattedTime = DateFormat('EEE, d MMM y • hh:mm a').format(_selectedDate);
+    final currentAmount = double.tryParse(_amountController.text) ?? 0.0;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: Icon(Icons.close, color: colorScheme.onSurface),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          "Add Transaction",
-          style: theme.textTheme.titleLarge,
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Type Selector
-            Row(
+      backgroundColor: AppColor.background,
+      body: Stack(
+        children: [
+          // Ambient Glow
+          Positioned(
+            top: -40,
+            left: MediaQuery.of(context).size.width / 2 - 160,
+            child: Container(
+              width: 320,
+              height: 320,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColor.primary.withValues(alpha: 0.10),
+              ),
+            ),
+          ),
+
+          SafeArea(
+            child: Column(
               children: [
-                _buildTypeButton(context, TransactionType.expense, "Expense"),
-                const SizedBox(width: 15),
-                _buildTypeButton(context, TransactionType.income, "Income"),
-              ],
-            ),
-            const SizedBox(height: 30),
-
-            // Amount Input
-            Text(
-              "Amount",
-              style: theme.textTheme.bodyMedium,
-            ),
-            TextField(
-              controller: _amountController,
-              keyboardType: TextInputType.number,
-              style: theme.textTheme.displayLarge?.copyWith(
-                color: colorScheme.primary,
-              ),
-              decoration: InputDecoration(
-                prefixText: "₹ ",
-                prefixStyle: theme.textTheme.displayLarge?.copyWith(color: colorScheme.primary),
-                suffixIcon: IconButton(
-                  onPressed: _isScanning ? null : _scanBill,
-                  icon: _isScanning 
-                    ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                    : Icon(Icons.document_scanner_rounded, color: colorScheme.primary, size: 32),
-                ),
-                border: InputBorder.none,
-                hintText: "0",
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Title Input
-            _buildInputField(context, "Title", _titleController, Icons.edit_note),
-            const SizedBox(height: 20),
-
-            // Date Picker
-            _buildPickerTile(
-              context,
-              "Date",
-              DateFormat('MMMM dd, yyyy').format(_selectedDate),
-              Icons.calendar_today_outlined,
-              () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: _selectedDate,
-                  firstDate: DateTime(2000),
-                  lastDate: DateTime.now(),
-                );
-                if (picked != null) setState(() => _selectedDate = picked);
-              },
-            ),
-            const SizedBox(height: 20),
-
-            // Category Picker
-            Text(
-              "Category",
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 100,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: categories.length,
-                itemBuilder: (context, index) {
-                  final cat = categories[index];
-                  final isSelected = _selectedCategory.label == cat.label;
-                  return GestureDetector(
-                    onTap: () => setState(() => _selectedCategory = cat),
-                    child: Container(
-                      width: 80,
-                      margin: const EdgeInsets.only(right: 15),
-                      decoration: BoxDecoration(
-                        color: isSelected ? cat.color : colorScheme.onSurface.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(20),
-                        border: isSelected
-                            ? null
-                            : Border.all(color: colorScheme.onSurface.withValues(alpha: 0.1)),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                // Top Header
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
                         children: [
-                          Icon(
-                            cat.icon,
-                            color: isSelected ? Colors.white : colorScheme.onSurface.withValues(alpha: 0.4),
+                          IconButton(
+                            icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                                color: AppColor.onSurface, size: 20),
+                            onPressed: () => Navigator.pop(context),
                           ),
-                          const SizedBox(height: 5),
                           Text(
-                            cat.label,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: isSelected ? Colors.white : colorScheme.onSurface.withValues(alpha: 0.6),
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                            'Add Transaction',
+                            style: GoogleFonts.outfit(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: AppColor.onSurface,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 30),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded,
+                            color: AppColor.onSurfaceVariant, size: 22),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ],
+                  ),
+                ),
 
-            // Payment Type
-            Text(
-              "Payment Method",
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                _buildPaymentOption(context, PaymentType.upi, "UPI", Icons.qr_code_scanner),
-                const SizedBox(width: 15),
-                _buildPaymentOption(context, PaymentType.cash, "Cash", Icons.payments_outlined),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // New Entry Header
+                        Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColor.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'New Entry',
+                              style: GoogleFonts.outfit(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                                color: AppColor.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // Segmented Flow Toggle (Expense / Income)
+                        Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: AppColor.surfaceContainerLowest,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: AppColor.outlineVariant.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () => _onTypeChanged(TransactionType.expense),
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: _selectedType == TransactionType.expense
+                                          ? AppColor.surfaceContainerHigh
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(999),
+                                      boxShadow: _selectedType == TransactionType.expense
+                                          ? [
+                                              BoxShadow(
+                                                color: Colors.black.withValues(alpha: 0.3),
+                                                blurRadius: 4,
+                                              )
+                                            ]
+                                          : null,
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.arrow_downward_rounded,
+                                          color: _selectedType == TransactionType.expense
+                                              ? AppColor.tertiary
+                                              : AppColor.onSurfaceVariant,
+                                          size: 16,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'Expense',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: _selectedType == TransactionType.expense
+                                                ? AppColor.tertiary
+                                                : AppColor.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () => _onTypeChanged(TransactionType.income),
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: _selectedType == TransactionType.income
+                                          ? AppColor.surfaceContainerHigh
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(999),
+                                      boxShadow: _selectedType == TransactionType.income
+                                          ? [
+                                              BoxShadow(
+                                                color: Colors.black.withValues(alpha: 0.3),
+                                                blurRadius: 4,
+                                              )
+                                            ]
+                                          : null,
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.arrow_upward_rounded,
+                                          color: _selectedType == TransactionType.income
+                                              ? AppColor.primary
+                                              : AppColor.onSurfaceVariant,
+                                          size: 16,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'Income',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: _selectedType == TransactionType.income
+                                                ? AppColor.primary
+                                                : AppColor.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // Hero Amount Entry + OCR Smart Camera Trigger
+                        Container(
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: AppColor.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: _amountFocusNode.hasFocus
+                                  ? AppColor.primary.withValues(alpha: 0.6)
+                                  : AppColor.outlineVariant.withValues(alpha: 0.35),
+                              width: _amountFocusNode.hasFocus ? 1.5 : 1.0,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: _amountFocusNode.hasFocus
+                                    ? AppColor.primary.withValues(alpha: 0.12)
+                                    : Colors.black.withValues(alpha: 0.4),
+                                blurRadius: _amountFocusNode.hasFocus ? 24 : 20,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    _selectedType == TransactionType.expense
+                                        ? 'AMOUNT SPENT'
+                                        : 'AMOUNT RECEIVED',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColor.onSurfaceVariant,
+                                      letterSpacing: 0.8,
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: AppColor.surfaceContainerHighest,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.auto_awesome_rounded,
+                                            color: AppColor.primary, size: 12),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'Instant Log',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColor.primary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    context.watch<TransactionProvider>().currencySymbol.trim(),
+                                    style: GoogleFonts.outfit(
+                                      fontSize: 36,
+                                      fontWeight: FontWeight.w700,
+                                      color: (_amountFocusNode.hasFocus || _amountController.text.isNotEmpty)
+                                          ? AppColor.primary
+                                          : AppColor.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: TextField(
+                                      focusNode: _amountFocusNode,
+                                      controller: _amountController,
+                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                      cursorColor: AppColor.primary,
+                                      cursorWidth: 2.5,
+                                      cursorRadius: const Radius.circular(2),
+                                      style: GoogleFonts.outfit(
+                                        fontSize: 36,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColor.onSurface,
+                                        letterSpacing: -0.5,
+                                      ),
+                                      decoration: InputDecoration(
+                                        hintText: '0.00',
+                                        hintStyle: GoogleFonts.outfit(
+                                          fontSize: 36,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColor.outline.withValues(alpha: 0.35),
+                                          letterSpacing: -0.5,
+                                        ),
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        disabledBorder: InputBorder.none,
+                                        errorBorder: InputBorder.none,
+                                        focusedErrorBorder: InputBorder.none,
+                                        filled: false,
+                                        fillColor: Colors.transparent,
+                                        contentPadding: EdgeInsets.zero,
+                                        isDense: true,
+                                      ),
+                                      onChanged: (val) => setState(() {}),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  // OCR Button Trigger
+                                  InkWell(
+                                    onTap: _launchScanner,
+                                    borderRadius: BorderRadius.circular(16),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: AppColor.surfaceContainer,
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                          color: AppColor.outlineVariant.withValues(alpha: 0.3),
+                                        ),
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          Stack(
+                                            children: [
+                                              Container(
+                                                width: 44,
+                                                height: 44,
+                                                decoration: BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  color: AppColor.primary.withValues(alpha: 0.15),
+                                                ),
+                                                child: const Icon(
+                                                  Icons.document_scanner_rounded,
+                                                  color: AppColor.primary,
+                                                  size: 22,
+                                                ),
+                                              ),
+                                              Positioned(
+                                                top: 0,
+                                                right: 0,
+                                                child: Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                      horizontal: 4, vertical: 1),
+                                                  decoration: BoxDecoration(
+                                                    color: AppColor.primary,
+                                                    borderRadius: BorderRadius.circular(999),
+                                                  ),
+                                                  child: Text(
+                                                    'OCR',
+                                                    style: GoogleFonts.inter(
+                                                      fontSize: 8,
+                                                      fontWeight: FontWeight.w800,
+                                                      color: AppColor.onPrimary,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Scan Bill',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColor.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+
+                              // OCR Status Toast
+                              if (_isScanned) ...[
+                                const SizedBox(height: 10),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: AppColor.surfaceContainerHighest.withValues(alpha: 0.6),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.verified_rounded,
+                                              color: AppColor.primary, size: 14),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'Scanned from document',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w500,
+                                              color: AppColor.primary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      Text(
+                                        '$_scanMatchPercent Match',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 10,
+                                          color: AppColor.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // Merchant / Payee Field
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AppColor.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: AppColor.outlineVariant.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: AppColor.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Icon(
+                                  Icons.storefront_rounded,
+                                  color: AppColor.onSurfaceVariant,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Merchant / Payee',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w500,
+                                        color: AppColor.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    TextField(
+                                      controller: _titleController,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColor.onSurface,
+                                      ),
+                                      decoration: InputDecoration(
+                                        hintText: 'e.g. Grocery Store, Coffee, Rent',
+                                        hintStyle: GoogleFonts.inter(
+                                          fontSize: 14,
+                                          color: AppColor.outline.withValues(alpha: 0.5),
+                                        ),
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        filled: false,
+                                        fillColor: Colors.transparent,
+                                        isDense: true,
+                                        contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.cancel_rounded,
+                                    color: AppColor.outline, size: 18),
+                                onPressed: () => _titleController.clear(),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        // Date & Timestamp Selector
+                        InkWell(
+                          onTap: _pickDateTime,
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppColor.surfaceContainerLow,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: AppColor.outlineVariant.withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: AppColor.surfaceContainerHigh,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(
+                                    Icons.calendar_today_rounded,
+                                    color: AppColor.onSurfaceVariant,
+                                    size: 18,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Transaction Time',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppColor.onSurfaceVariant,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        formattedTime,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColor.onSurface,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.expand_more_rounded,
+                                  color: AppColor.onSurfaceVariant,
+                                  size: 20,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 22),
+
+                        // Classification (Category Pill Rail)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'CLASSIFICATION',
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppColor.onSurface,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                            Text(
+                              '${categories.length} Categories',
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppColor.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 10),
+
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          clipBehavior: Clip.none,
+                          child: Row(
+                            children: categories.map((cat) {
+                              final isSelected = _selectedCategory.label == cat.label;
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: InkWell(
+                                  onTap: () => setState(() => _selectedCategory = cat),
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? AppColor.primary
+                                          : AppColor.surfaceContainerLow,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: isSelected
+                                            ? AppColor.primary
+                                            : AppColor.outlineVariant.withValues(alpha: 0.3),
+                                      ),
+                                      boxShadow: isSelected
+                                          ? [
+                                              BoxShadow(
+                                                color: AppColor.primary.withValues(alpha: 0.4),
+                                                blurRadius: 10,
+                                              )
+                                            ]
+                                          : null,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          cat.icon,
+                                          size: 16,
+                                          color: isSelected
+                                              ? AppColor.onPrimary
+                                              : AppColor.onSurfaceVariant,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          cat.label,
+                                          style: GoogleFonts.inter(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: isSelected
+                                                ? AppColor.onPrimary
+                                                : AppColor.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+
+                        const SizedBox(height: 22),
+
+                        // Debit Source / Payment Method
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'DEBIT SOURCE',
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppColor.onSurface,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                            Text(
+                              'Default: ${_selectedPaymentType.name.toUpperCase()}',
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                color: AppColor.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 10),
+
+                        Column(
+                          children: [
+                            // 1. UPI Handle
+                            _buildPaymentTile(
+                              type: PaymentType.upi,
+                              title: 'UPI Handle',
+                              subtitle: 'Google Pay / phonepe@okaxis',
+                              icon: Icons.account_balance_wallet_rounded,
+                            ),
+                            const SizedBox(height: 8),
+                            // 2. Cash
+                            _buildPaymentTile(
+                              type: PaymentType.cash,
+                              title: 'Liquid Cash',
+                              subtitle: 'Wallet balance',
+                              icon: Icons.payments_rounded,
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        // Notes & Smart Tags
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColor.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: AppColor.outlineVariant.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: AppColor.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Icon(
+                                  Icons.label_rounded,
+                                  color: AppColor.onSurfaceVariant,
+                                  size: 18,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Notes & Smart Tags',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w500,
+                                        color: AppColor.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    TextField(
+                                      controller: _memoController,
+                                      maxLines: 2,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 13,
+                                        color: AppColor.onSurface,
+                                      ),
+                                      decoration: InputDecoration(
+                                        hintText: 'Client brew tasting, project alpha (#work)...',
+                                        hintStyle: GoogleFonts.inter(
+                                          fontSize: 13,
+                                          color: AppColor.outline.withValues(alpha: 0.5),
+                                        ),
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        filled: false,
+                                        fillColor: Colors.transparent,
+                                        isDense: true,
+                                        contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 100), // Spacing for bottom button
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 40),
+          ),
 
-            // Save Button
-            SizedBox(
-              width: double.infinity,
-              height: 60,
+          // Persistent Floating Bottom Button
+          Positioned(
+            bottom: 20,
+            left: 20,
+            right: 20,
+            child: SizedBox(
+              height: 54,
               child: ElevatedButton(
                 onPressed: _saveTransaction,
-                child: const Text("Save Transaction"),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTypeButton(BuildContext context, TransactionType type, String label) {
-    final theme = Theme.of(context);
-    final isSelected = _selectedType == type;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => _onTypeChanged(type),
-        child: Container(
-          height: 45,
-          decoration: BoxDecoration(
-            color: isSelected ? theme.colorScheme.onSurface : theme.colorScheme.onSurface.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: isSelected ? theme.colorScheme.surface : theme.colorScheme.onSurface.withValues(alpha: 0.5),
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInputField(BuildContext context, String label, TextEditingController controller, IconData icon) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.bodyMedium,
-        ),
-        TextField(
-          controller: controller,
-          style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
-          decoration: InputDecoration(
-            prefixIcon: Icon(icon, color: theme.colorScheme.onSurface.withValues(alpha: 0.4), size: 20),
-            hintText: "What was it for?",
-            hintStyle: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.2)),
-            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: theme.colorScheme.onSurface.withValues(alpha: 0.1))),
-            focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: theme.colorScheme.primary)),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPickerTile(BuildContext context, String label, String value, IconData icon, VoidCallback onTap) {
-    final theme = Theme.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: theme.textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 15),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: theme.colorScheme.onSurface.withValues(alpha: 0.1))),
-            ),
-            child: Row(
-              children: [
-                Icon(icon, color: theme.colorScheme.onSurface.withValues(alpha: 0.4), size: 20),
-                const SizedBox(width: 15),
-                Text(
-                  value,
-                  style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColor.primary,
+                  foregroundColor: AppColor.onPrimary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  shadowColor: AppColor.primary.withValues(alpha: 0.5),
+                  elevation: 10,
                 ),
-                const Spacer(),
-                Icon(Icons.chevron_right, color: theme.colorScheme.onSurface.withValues(alpha: 0.4)),
-              ],
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.check_circle_rounded, size: 22),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Save Transaction • ${context.watch<TransactionProvider>().currencySymbol}${currentAmount.toStringAsFixed(2)}',
+                      style: GoogleFonts.outfit(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ],
@@ -382,33 +1017,88 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     );
   }
 
-  Widget _buildPaymentOption(BuildContext context, PaymentType type, String label, IconData icon) {
-    final theme = Theme.of(context);
+  Widget _buildPaymentTile({
+    required PaymentType type,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+  }) {
     final isSelected = _selectedPaymentType == type;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _selectedPaymentType = type),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected ? theme.colorScheme.primary.withValues(alpha: 0.1) : Colors.transparent,
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onSurface.withValues(alpha: 0.1)),
+
+    return InkWell(
+      onTap: () => setState(() => _selectedPaymentType = type),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColor.surfaceContainerHigh : AppColor.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isSelected
+                ? AppColor.primary.withValues(alpha: 0.6)
+                : AppColor.outlineVariant.withValues(alpha: 0.25),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onSurface.withValues(alpha: 0.4), size: 18),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  fontWeight: FontWeight.bold,
-                ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: AppColor.primary.withValues(alpha: 0.15),
+                    blurRadius: 10,
+                  )
+                ]
+              : null,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isSelected
+                    ? AppColor.primary.withValues(alpha: 0.2)
+                    : AppColor.surfaceContainerHighest,
               ),
-            ],
-          ),
+              child: Icon(
+                icon,
+                color: isSelected ? AppColor.primary : AppColor.onSurfaceVariant,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColor.onSurface,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: AppColor.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isSelected ? AppColor.primary : AppColor.surfaceContainerHighest,
+              ),
+              child: isSelected
+                  ? const Icon(Icons.check_rounded, color: AppColor.onPrimary, size: 14)
+                  : null,
+            ),
+          ],
         ),
       ),
     );

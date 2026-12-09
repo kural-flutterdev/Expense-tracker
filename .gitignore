@@ -10,6 +10,7 @@
 .svn/
 .swiftpm/
 migrate_working_dir/
+emulator_*.png
 
 # IntelliJ related
 *.iml

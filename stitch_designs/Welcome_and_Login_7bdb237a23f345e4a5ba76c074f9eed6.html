@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_blank" name="shell-type"/><title>Expense Trace</title><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "surface-bright": "#393939", "on-primary-fixed": "#00201c", "surface-tint": "#4fdbc8", "secondary-fixed": "#62fae3", "on-primary-fixed-variant": "#005048", "on-tertiary-fixed": "#400010", "primary-fixed-dim": "#4fdbc8", "surface-container-low": "#1c1b1b", "tertiary-fixed": "#ffdadc", "error-container": "#93000a", "background": "#131313", "inverse-on-surface": "#313030", "on-tertiary": "#67001f", "on-primary": "#003731", "outline": "#859490", "inverse-surface": "#e5e2e1", "error": "#ffb4ab", "primary": "#4fdbc8", "primary-fixed": "#71f8e4", "primary-container": "#14b8a6", "on-error-container": "#ffdad6", "surface-container": "#201f1f", "surface-dim": "#131313", "on-background": "#e5e2e1", "tertiary-fixed-dim": "#ffb2b9", "secondary-fixed-dim": "#3cddc7", "outline-variant": "#3c4947", "on-surface-variant": "#bbcac6", "on-tertiary-container": "#770827", "on-surface": "#e5e2e1", "inverse-primary": "#006b5f", "surface": "#131313", "on-primary-container": "#00423b", "on-secondary-container": "#004d44", "tertiary": "#ffb2b9", "secondary-container": "#03c6b2", "on-secondary": "#003731", "on-tertiary-fixed-variant": "#891933", "on-error": "#690005", "surface-container-lowest": "#0e0e0e", "on-secondary-fixed": "#00201c", "surface-container-high": "#2a2a2a", "tertiary-container": "#ff7a8c", "surface-container-highest": "#353534", "surface-variant": "#353534", "secondary": "#44e2cd", "on-secondary-fixed-variant": "#005047" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-lg": "1.5rem", "space-sm": "0.5rem", "margin-sm": "1rem", "margin-lg": "2rem", "space-md": "1rem", "margin": "1.25rem", "space-xl": "2rem", "gutter": "1rem", "space-xs": "0.25rem" }, "fontFamily": { "numeric-metric-lg": ["Outfit"], "body-sm": ["Inter"], "label-md": ["Inter"], "body-lg": ["Inter"], "display-lg": ["Outfit"], "headline-md": ["Outfit"], "display-lg-mobile": ["Outfit"], "numeric-metric-md": ["Outfit"], "headline-sm": ["Outfit"], "title-md": ["Inter"], "headline-lg": ["Outfit"], "body-md": ["Inter"], "label-sm": ["Inter"] }, "fontSize": { "numeric-metric-lg": ["36px", { "lineHeight": "42px", "letterSpacing": "-0.03em", "fontWeight": "700" }], "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }], "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "600" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "display-lg": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.03em", "fontWeight": "700" }], "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.025em", "fontWeight": "700" }], "numeric-metric-md": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "title-md": ["16px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "label-sm": ["10px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "600" }] } } } }</script><style>@layer base{html,body{width:100%;margin:0;padding:0;background-color:#131313;color:#e5e2e1;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style></head><body class="bg-surface font-body-md text-on-surface antialiased min-h-screen flex flex-col pt-safe pb-safe"><main class="flex-1 flex flex-col relative w-full bg-surface"><div class="flex flex-col w-full relative overflow-hidden px-margin pb-space-xl">
+<!-- Ambient Living Glow Orbs (OLED Titanium Aesthetics) -->
+<div class="absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-primary/10 blur-[90px] pointer-events-none -z-10 animate-pulse"></div>
+<div class="absolute top-1/3 -right-20 w-64 h-64 rounded-full bg-secondary-container/10 blur-[80px] pointer-events-none -z-10"></div>
+<div class="absolute bottom-12 -left-20 w-72 h-72 rounded-full bg-primary-container/10 blur-[100px] pointer-events-none -z-10"></div>
+<!-- Top Hero & Monogram Section -->
+<div class="flex flex-col items-center text-center mt-space-lg">
+<!-- Brand Mark with Multi-layered Glowing Aura -->
+<div class="relative flex items-center justify-center p-space-sm mb-space-md">
+<div class="absolute inset-0 rounded-full bg-primary/20 blur-xl scale-125 animate-pulse"></div>
+<div class="relative w-20 h-20 rounded-xl bg-surface-container-high flex items-center justify-center shadow-2xl shadow-primary/20">
+<img alt="Expense Trace Logo" class="w-14 h-14 object-contain filter drop-shadow-[0_0_12px_rgba(79,219,200,0.5)]" src="https://lh3.googleusercontent.com/aida/ALJJyrAUy8rBjxmDZA83X4UcvsorlSeZTbuXSuANH31c7jf3DGb3Ub6w9_M_QHEdHapkMgXtD2cKU6Tov5WlB02o3RFhNsCNydJGRW2wZUnd-c0OrnB1RxMn-NjujvzITkClRip_OZAnS5Pw5wB_VFIBcM9OXVKjk3zPFkcnKx_wPFxQtlBQqKTf2_WIsxTiTM9VuYeXRaV114LmXk6PwZGiV8gRor-Ob6dNlMbEnwAY2w"/>
+</div>
+</div>
+<!-- App Name & Exclusive Badge -->
+<div class="flex items-center gap-space-xs mb-space-sm">
+<span class="font-headline-sm text-headline-sm text-on-surface tracking-tight">Expense Trace</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-primary-container/15 text-primary font-label-sm text-label-sm uppercase tracking-widest">
+        Fintech 2.0
+      </span>
+</div>
+<!-- Punchy Typographic Heading -->
+<h1 class="font-display-lg-mobile text-display-lg-mobile text-on-surface tracking-tight mb-space-xs max-w-[320px]">
+      Master Your Finances with Quantum Clarity.
+    </h1>
+<!-- Descriptive Subtitle -->
+<p class="font-body-md text-body-md text-on-surface-variant max-w-[300px] mb-space-lg leading-relaxed">
+      Effortless expense logging, AI receipt intelligence, and deep financial health telemetry.
+    </p>
+</div>
+<!-- Interactive Live Micro-Telemetry Capsule (Ticker) -->
+<div class="w-full max-w-sm mx-auto mb-space-xl">
+<div class="relative overflow-hidden bg-surface-container-low/80 backdrop-blur-md rounded-xl p-space-sm shadow-lg">
+<div class="flex items-center justify-between px-space-xs mb-1.5">
+<div class="flex items-center gap-1.5">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Live Telemetry Feed</span>
+</div>
+<span class="material-symbols-outlined text-primary text-[14px]">auto_awesome</span>
+</div>
+<!-- Rolling Transaction Pills Slot -->
+<div class="relative h-10 w-full overflow-hidden" id="ticker-container">
+<!-- Item 1 (Active by default) -->
+<div class="absolute inset-0 flex items-center justify-between px-3 py-1.5 bg-surface-container-high/90 rounded-lg transition-all duration-700 ease-out transform translate-y-0 opacity-100" id="ticker-item-1">
+<div class="flex items-center gap-2 min-w-0">
+<div class="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary text-[14px]">keyboard_return</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Starbucks Refund</span>
+</div>
+<span class="font-title-md text-title-md text-primary font-bold shrink-0 ml-2">+₹150.75</span>
+</div>
+<!-- Item 2 -->
+<div class="absolute inset-0 flex items-center justify-between px-3 py-1.5 bg-surface-container-high/90 rounded-lg transition-all duration-700 ease-out transform translate-y-8 opacity-0" id="ticker-item-2">
+<div class="flex items-center gap-2 min-w-0">
+<div class="w-6 h-6 rounded-full bg-tertiary-container/15 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-tertiary text-[14px]">subway</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Metro Transit</span>
+</div>
+<span class="font-title-md text-title-md text-tertiary font-bold shrink-0 ml-2">-₹75.25</span>
+</div>
+<!-- Item 3 -->
+<div class="absolute inset-0 flex items-center justify-between px-3 py-1.5 bg-surface-container-high/90 rounded-lg transition-all duration-700 ease-out transform translate-y-8 opacity-0" id="ticker-item-3">
+<div class="flex items-center gap-2 min-w-0">
+<div class="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary text-[14px]">receipt_long</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Dividend Yield</span>
+</div>
+<span class="font-title-md text-title-md text-primary font-bold shrink-0 ml-2">+₹3,420.00</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Authentication Actions & Secondary Flows -->
+<div class="w-full max-w-sm mx-auto flex flex-col gap-space-sm mb-space-lg">
+<!-- Google Primary CTA -->
+<button class="group relative w-full h-13 py-3.5 px-space-md rounded-xl bg-on-background text-inverse-on-surface flex items-center justify-center gap-3 transition-transform duration-150 active:scale-[0.98] shadow-lg shadow-on-surface/5" id="btn-google-login" type="button">
+<svg class="w-5 h-5 shrink-0" viewbox="0 0 24 24">
+<path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
+<path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
+<path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05"></path>
+<path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335"></path>
+</svg>
+<span class="font-headline-sm text-headline-sm text-surface-container-lowest font-medium tracking-tight">
+        Sign in with Google
+      </span>
+</button>
+<!-- Apple ID Secondary CTA -->
+<button class="group w-full h-13 py-3.5 px-space-md rounded-xl bg-surface-container-highest text-on-surface flex items-center justify-center gap-3 transition-transform duration-150 active:scale-[0.98] shadow-sm" id="btn-apple-login" type="button">
+<svg class="w-5 h-5 shrink-0 fill-current" viewbox="0 0 170 170">
+<path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.16-1.9-14.42-6.08-3.69-3.04-7.67-7.81-11.96-14.34-5.77-8.91-10.29-18.91-13.56-30-3.27-11.09-4.91-21.65-4.91-31.69 0-14.57 3.8-26.69 11.42-36.35 7.61-9.66 17.1-14.61 28.46-14.86 4.91 0 10.39 1.25 16.44 3.76 6.05 2.51 10.02 3.82 11.92 3.93 1.52-.22 5.56-1.55 12.12-3.99 6.56-2.44 12.02-3.46 16.39-3.07 12.35.87 22.38 5.65 30.08 14.34-10.89 6.53-16.22 15.68-15.99 27.46.22 9.25 3.86 17.1 10.92 23.55 7.06 6.45 15.54 10.23 25.44 11.35-2.07 6.42-4.58 12.98-7.55 19.67zM119.22 31.84c0-7.39 2.67-14.28 8.01-20.67 5.34-6.39 12.04-10.45 20.1-12.17.43 1.3.65 2.61.65 3.92 0 7.39-2.83 14.49-8.49 21.31-5.66 6.82-12.41 10.87-20.27 12.15v-4.54z"></path>
+</svg>
+<span class="font-headline-sm text-headline-sm text-on-surface font-medium tracking-tight">
+        Continue with Apple ID
+      </span>
+</button>
+<!-- Guest / Demo Flow Link -->
+<div class="text-center pt-space-xs">
+<button class="inline-flex items-center gap-1 font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors py-1 underline underline-offset-4 decoration-outline-variant hover:decoration-primary" id="btn-demo-mode" type="button">
+<span>Continue as Guest / Explore Demo Mode</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Trust & Security Telemetry Footer -->
+<div class="mt-auto pt-space-md text-center">
+<div class="inline-flex items-center justify-center gap-2 px-space-sm py-1.5 rounded-full bg-surface-container-high/60 backdrop-blur-sm max-w-xs mx-auto">
+<span class="material-symbols-outlined text-primary text-[14px] shrink-0">verified_user</span>
+<span class="font-label-sm text-label-sm text-outline tracking-wider uppercase">
+        256-bit Bank Grade • Zero Tracking
+      </span>
+</div>
+</div>
+</div>
+<script>
+  (function () {
+    const items = [
+      document.getElementById('ticker-item-1'),
+      document.getElementById('ticker-item-2'),
+      document.getElementById('ticker-item-3')
+    ];
+
+    let currentIndex = 0;
+
+    function cycleTicker() {
+      if (!items[0] || !items[1] || !items[2]) return;
+
+      const previousIndex = currentIndex;
+      currentIndex = (currentIndex + 1) % items.length;
+
+      // Move current out upwards
+      items[previousIndex].classList.remove('translate-y-0', 'opacity-100');
+      items[previousIndex].classList.add('-translate-y-8', 'opacity-0');
+
+      // Prep next item starting from below
+      items[currentIndex].classList.remove('-translate-y-8');
+      items[currentIndex].classList.add('translate-y-8', 'opacity-0');
+
+      // Animate next in
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          items[currentIndex].classList.remove('translate-y-8', 'opacity-0');
+          items[currentIndex].classList.add('translate-y-0', 'opacity-100');
+        }, 50);
+      });
+    }
+
+    const tickerInterval = setInterval(cycleTicker, 2800);
+
+    // Micro-interaction Feedback for Demo Button
+    const demoBtn = document.getElementById('btn-demo-mode');
+    if (demoBtn) {
+      demoBtn.addEventListener('click', function () {
+        this.classList.add('opacity-60');
+        setTimeout(() => this.classList.remove('opacity-60'), 200);
+      });
+    }
+  })();
+</script></main></body></html>

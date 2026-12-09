@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><title>Expense Trace</title><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "surface-bright": "#393939", "on-primary-fixed": "#00201c", "surface-tint": "#4fdbc8", "secondary-fixed": "#62fae3", "on-primary-fixed-variant": "#005048", "on-tertiary-fixed": "#400010", "primary-fixed-dim": "#4fdbc8", "surface-container-low": "#1c1b1b", "tertiary-fixed": "#ffdadc", "error-container": "#93000a", "background": "#131313", "inverse-on-surface": "#313030", "on-tertiary": "#67001f", "on-primary": "#003731", "outline": "#859490", "inverse-surface": "#e5e2e1", "error": "#ffb4ab", "primary": "#4fdbc8", "primary-fixed": "#71f8e4", "primary-container": "#14b8a6", "on-error-container": "#ffdad6", "surface-container": "#201f1f", "surface-dim": "#131313", "on-background": "#e5e2e1", "tertiary-fixed-dim": "#ffb2b9", "secondary-fixed-dim": "#3cddc7", "outline-variant": "#3c4947", "on-surface-variant": "#bbcac6", "on-tertiary-container": "#770827", "on-surface": "#e5e2e1", "inverse-primary": "#006b5f", "surface": "#131313", "on-primary-container": "#00423b", "on-secondary-container": "#004d44", "tertiary": "#ffb2b9", "secondary-container": "#03c6b2", "on-secondary": "#003731", "on-tertiary-fixed-variant": "#891933", "on-error": "#690005", "surface-container-lowest": "#0e0e0e", "on-secondary-fixed": "#00201c", "surface-container-high": "#2a2a2a", "tertiary-container": "#ff7a8c", "surface-container-highest": "#353534", "surface-variant": "#353534", "secondary": "#44e2cd", "on-secondary-fixed-variant": "#005047" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-lg": "1.5rem", "space-sm": "0.5rem", "margin-sm": "1rem", "margin-lg": "2rem", "space-md": "1rem", "margin": "1.25rem", "space-xl": "2rem", "gutter": "1rem", "space-xs": "0.25rem" }, "fontFamily": { "numeric-metric-lg": ["Outfit"], "body-sm": ["Inter"], "label-md": ["Inter"], "body-lg": ["Inter"], "display-lg": ["Outfit"], "headline-md": ["Outfit"], "display-lg-mobile": ["Outfit"], "numeric-metric-md": ["Outfit"], "headline-sm": ["Outfit"], "title-md": ["Inter"], "headline-lg": ["Outfit"], "body-md": ["Inter"], "label-sm": ["Inter"] }, "fontSize": { "numeric-metric-lg": ["36px", { "lineHeight": "42px", "letterSpacing": "-0.03em", "fontWeight": "700" }], "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }], "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "600" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "display-lg": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.03em", "fontWeight": "700" }], "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.025em", "fontWeight": "700" }], "numeric-metric-md": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "title-md": ["16px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "label-sm": ["10px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "600" }] } } } }</script><style>@layer base{html,body{width:100%;margin:0;padding:0;background-color:#131313;color:#e5e2e1;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style></head><body class="bg-surface font-body-md text-on-surface antialiased min-h-screen flex flex-col"><header class="fixed top-0 w-full z-50 pt-safe bg-surface/80 backdrop-blur-xl"><div class="h-16 px-gutter flex items-center justify-between"><div class="flex items-center gap-space-sm"><img alt="Expense Trace Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrAUy8rBjxmDZA83X4UcvsorlSeZTbuXSuANH31c7jf3DGb3Ub6w9_M_QHEdHapkMgXtD2cKU6Tov5WlB02o3RFhNsCNydJGRW2wZUnd-c0OrnB1RxMn-NjujvzITkClRip_OZAnS5Pw5wB_VFIBcM9OXVKjk3zPFkcnKx_wPFxQtlBQqKTf2_WIsxTiTM9VuYeXRaV114LmXk6PwZGiV8gRor-Ob6dNlMbEnwAY2w"/><span class="font-headline-sm text-headline-sm text-on-surface tracking-tight">Financial Profile</span></div><div class="flex items-center gap-space-xs"><button aria-label="Notifications" class="w-11 h-11 flex items-center justify-center rounded-full text-on-surface-variant hover:text-primary transition-colors"><span class="material-symbols-outlined text-2xl">notifications</span></button><div class="w-11 h-11 flex items-center justify-center"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-outline-variant/40" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB5DCyxD9kNc4vY6pDX19VwGURi9wbeOUCr4Tw7n5mvrVGXfha82l-ZKarN_ThNfRaLAYDm77wIZrfVS0bBS_mBgJvetCC5nSGp-uWlaiRyp-OaiqWHR-5hCHcWIZlb9AK4MKe44nvDR9KCxMkueMkGxLxLHVPWlBC_Db5BLntVJPyvs6UeuGLFBojz7NNuFG79Vy5h-qVKFLuOVs5Ihlbx8csr9b6mO190g6cy_A"/></div></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 pb-28 bg-surface"><div class="flex flex-col w-full px-margin space-y-space-lg relative pb-10">
+<!-- Ambient Top Light Field for OLED Depth -->
+<div class="absolute -top-12 left-1/2 -translate-x-1/2 w-72 h-44 bg-primary/10 rounded-full blur-3xl pointer-events-none -z-10"></div>
+<!-- User Profile Header -->
+<section class="flex flex-col items-center text-center pt-2">
+<!-- Avatar with glowing double halo ring & status indicator -->
+<div class="relative mb-space-md">
+<!-- Outer Glow Halos -->
+<div class="absolute -inset-1.5 rounded-full bg-gradient-to-tr from-primary via-secondary to-primary-container opacity-40 blur-sm animate-pulse"></div>
+<div class="relative p-1 rounded-full bg-gradient-to-tr from-primary to-secondary-fixed shadow-[0_0_24px_rgba(79,219,200,0.35)]">
+<div class="p-0.5 rounded-full bg-surface-container-lowest">
+<img alt="Alex Rivera Avatar" class="w-24 h-24 rounded-full object-cover shadow-inner" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB5DCyxD9kNc4vY6pDX19VwGURi9wbeOUCr4Tw7n5mvrVGXfha82l-ZKarN_ThNfRaLAYDm77wIZrfVS0bBS_mBgJvetCC5nSGp-uWlaiRyp-OaiqWHR-5hCHcWIZlb9AK4MKe44nvDR9KCxMkueMkGxLxLHVPWlBC_Db5BLntVJPyvs6UeuGLFBojz7NNuFG79Vy5h-qVKFLuOVs5Ihlbx8csr9b6mO190g6cy_A"/>
+</div>
+</div>
+<!-- Online Badge Pill Indicator -->
+<span class="absolute bottom-1 right-2 w-5 h-5 rounded-full bg-surface-container-lowest flex items-center justify-center">
+<span class="w-3.5 h-3.5 rounded-full bg-primary shadow-[0_0_10px_#4fdbc8]"></span>
+</span>
+</div>
+<!-- User Information -->
+<div class="space-y-1">
+<div class="flex items-center justify-center gap-space-xs">
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Alex Rivera</h1>
+<span class="material-symbols-outlined text-primary text-xl" style="font-variation-settings: 'FILL' 1;">verified</span>
+</div>
+<!-- Account Badge -->
+<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high/90 text-on-surface shadow-sm">
+<span class="w-2 h-2 rounded-full bg-secondary-fixed animate-ping"></span>
+<span class="font-label-sm text-label-sm text-primary tracking-wider uppercase font-semibold">Premium Tier Member</span>
+<span class="text-outline text-xs">•</span>
+<span class="font-label-sm text-label-sm text-secondary-fixed font-bold">PRO</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant pt-0.5">alex.rivera@fintech.io</p>
+</div>
+</section>
+<!-- Financial Health Metric Card (Hero Widget) -->
+<section class="relative overflow-hidden rounded-xl bg-surface-container-low shadow-[0_12px_36px_rgba(0,0,0,0.7)] p-space-md">
+<!-- Ambient Teal Glow Backing -->
+<div class="absolute -right-10 -top-10 w-44 h-44 bg-primary-container/15 rounded-full blur-2xl pointer-events-none"></div>
+<div class="flex items-center justify-between pb-space-sm">
+<div class="flex items-center gap-space-xs">
+<div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">shield_with_heart</span>
+</div>
+<div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider block">Financial Vitals</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Health Score: 94<span class="font-body-sm text-body-sm text-primary font-normal">/100</span></h2>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-primary/15 text-primary font-label-sm text-label-sm font-semibold tracking-wide">
+        Optimal
+      </span>
+</div>
+<!-- Gauge Meter Visual + Savings Rate Breakdown -->
+<div class="my-space-md py-space-sm px-space-sm rounded-lg bg-surface-container/70 flex items-center justify-between gap-space-md">
+<!-- Circular Progress SVG Arc -->
+<div class="relative w-28 h-28 flex-shrink-0 flex items-center justify-center">
+<svg class="w-full h-full -rotate-90 transform" viewbox="0 0 100 100">
+<!-- Background Track -->
+<circle class="text-surface-bright/40" cx="50" cy="50" fill="transparent" r="40" stroke="currentColor" stroke-linecap="round" stroke-width="7"></circle>
+<!-- Animated Progress Arc (94%) -->
+<circle class="transition-all duration-1000 ease-out" cx="50" cy="50" fill="transparent" r="40" stroke="url(#healthGaugeGrad)" stroke-dasharray="251.2" stroke-dashoffset="15" stroke-linecap="round" stroke-width="7.5"></circle>
+<defs>
+<lineargradient id="healthGaugeGrad" x1="0%" x2="100%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#4fdbc8"></stop>
+<stop offset="100%" stop-color="#14b8a6"></stop>
+</lineargradient>
+</defs>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center">
+<span class="font-numeric-metric-md text-numeric-metric-md text-on-surface">94</span>
+<span class="font-label-sm text-label-sm text-primary uppercase">Grade A+</span>
+</div>
+</div>
+<!-- Right Metric: Savings Rate & Trajectory -->
+<div class="flex-1 min-w-0 pr-space-xs">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider block">Savings Ratio</span>
+<div class="flex items-baseline gap-1.5 mt-0.5">
+<span class="font-numeric-metric-lg text-numeric-metric-lg text-primary">62%</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">of income</span>
+</div>
+<div class="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container/20 text-on-surface">
+<span class="material-symbols-outlined text-sm text-primary font-bold">trending_up</span>
+<span class="font-label-sm text-label-sm text-primary font-medium tracking-tight">↑ +5% from August</span>
+</div>
+</div>
+</div>
+<!-- Key Stats Row Trio -->
+<div class="grid grid-cols-3 gap-space-xs pt-space-xs text-center">
+<div class="p-2 rounded-lg bg-surface-container-lowest/60">
+<span class="font-label-sm text-label-sm text-on-surface-variant block">Net Worth</span>
+<span class="font-title-md text-title-md text-on-surface font-semibold mt-0.5 block truncate">₹14.8L</span>
+</div>
+<div class="p-2 rounded-lg bg-surface-container-lowest/60">
+<span class="font-label-sm text-label-sm text-on-surface-variant block">Emergency</span>
+<span class="font-title-md text-title-md text-secondary block font-semibold mt-0.5 truncate">6.2 Mo</span>
+</div>
+<div class="p-2 rounded-lg bg-surface-container-lowest/60">
+<span class="font-label-sm text-label-sm text-on-surface-variant block">Total Debt</span>
+<span class="font-title-md text-title-md text-primary font-semibold mt-0.5 block truncate">₹0</span>
+</div>
+</div>
+</section>
+<!-- Core Actions & System Settings Group -->
+<section class="space-y-space-sm">
+<div class="flex items-center justify-between px-space-xs">
+<h3 class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Preferences &amp; Governance</h3>
+<span class="font-label-sm text-label-sm text-primary cursor-pointer hover:underline">Customize</span>
+</div>
+<div class="space-y-2">
+<!-- Tile 1: Export Statement -->
+<button class="w-full text-left p-space-md rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors flex items-center justify-between shadow-sm active:scale-[0.99] group">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-10 h-10 rounded-xl bg-primary-container/15 flex items-center justify-center text-primary flex-shrink-0 group-hover:bg-primary group-hover:text-on-primary transition-colors">
+<span class="material-symbols-outlined text-xl">download</span>
+</div>
+<div class="min-w-0">
+<h4 class="font-title-md text-title-md text-on-surface font-semibold truncate">Export Statement</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Download certified PDF or CSV ledger</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-outline text-xl flex-shrink-0 ml-2 group-hover:text-on-surface group-hover:translate-x-0.5 transition-all">chevron_right</span>
+</button>
+<!-- Tile 2: Appearance & Theme -->
+<div class="w-full p-space-md rounded-xl bg-surface-container-low flex items-center justify-between shadow-sm">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-10 h-10 rounded-xl bg-surface-container-high flex items-center justify-center text-secondary flex-shrink-0">
+<span class="material-symbols-outlined text-xl">dark_mode</span>
+</div>
+<div class="min-w-0">
+<h4 class="font-title-md text-title-md text-on-surface font-semibold truncate">Appearance &amp; Theme</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">OLED Pitch Black (Active)</p>
+</div>
+</div>
+<!-- Switch Mechanism -->
+<label class="relative inline-flex items-center cursor-pointer flex-shrink-0 ml-2">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-surface peer-checked:bg-primary-container after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-on-surface after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+</label>
+</div>
+<!-- Tile 3: Currency & Region -->
+<button class="w-full text-left p-space-md rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors flex items-center justify-between shadow-sm active:scale-[0.99] group">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-10 h-10 rounded-xl bg-surface-container-high flex items-center justify-center text-primary-fixed flex-shrink-0">
+<span class="material-symbols-outlined text-xl">payments</span>
+</div>
+<div class="min-w-0">
+<h4 class="font-title-md text-title-md text-on-surface font-semibold truncate">Currency &amp; Region</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Indian Rupee (₹ INR) / Asia-Kolkata</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-outline text-xl flex-shrink-0 ml-2 group-hover:text-on-surface group-hover:translate-x-0.5 transition-all">chevron_right</span>
+</button>
+<!-- Tile 4: Biometric & Security -->
+<button class="w-full text-left p-space-md rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors flex items-center justify-between shadow-sm active:scale-[0.99] group">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-10 h-10 rounded-xl bg-surface-container-high flex items-center justify-center text-secondary-fixed flex-shrink-0">
+<span class="material-symbols-outlined text-xl">fingerprint</span>
+</div>
+<div class="min-w-0">
+<h4 class="font-title-md text-title-md text-on-surface font-semibold truncate">Biometric &amp; Security</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Face ID / Fingerprint Auth Required</p>
+</div>
+</div>
+<div class="flex items-center gap-1.5 flex-shrink-0 ml-2">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span class="font-label-sm text-label-sm text-primary font-medium">Armed</span>
+</div>
+</button>
+<!-- Tile 5: AI Receipt Intelligence -->
+<button class="w-full text-left p-space-md rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors flex items-center justify-between shadow-sm active:scale-[0.99] group">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary flex-shrink-0">
+<span class="material-symbols-outlined text-xl">auto_awesome</span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<h4 class="font-title-md text-title-md text-on-surface font-semibold truncate">AI Receipt Intelligence</h4>
+<span class="px-1.5 py-0.2 rounded bg-primary-container text-on-primary-container font-label-sm text-label-sm font-bold scale-90">GPT-4V</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Auto-categorize with Vision Engine</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-outline text-xl flex-shrink-0 ml-2 group-hover:text-on-surface group-hover:translate-x-0.5 transition-all">chevron_right</span>
+</button>
+</div>
+</section>
+<!-- Danger Zone Card: Wipe All Financial Data with Safety Lock -->
+<section class="rounded-xl bg-error-container/20 p-space-md space-y-space-md relative overflow-hidden shadow-lg">
+<div class="flex items-start gap-space-sm">
+<div class="w-10 h-10 rounded-xl bg-error-container flex items-center justify-center text-on-error flex-shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-2xl">lock_reset</span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-center gap-2">
+<h4 class="font-title-md text-title-md text-error font-bold truncate">Danger Zone</h4>
+<span class="px-2 py-0.5 rounded-full bg-error/20 text-error font-label-sm text-label-sm font-semibold uppercase">Irreversible</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+          Purge all indexed transactions, connected accounts, and ledger records from offline cache and cloud sync.
+        </p>
+</div>
+</div>
+<!-- Hold 5s Safety Lock Interactive Mechanism -->
+<div class="space-y-2">
+<button class="relative overflow-hidden w-full py-3.5 px-space-md rounded-xl bg-error-container hover:bg-error-container/90 active:scale-[0.98] transition-all flex items-center justify-center gap-2 text-on-error font-headline-sm text-headline-sm select-none" id="safetyPurgeBtn">
+<!-- Live Fill Progress Bar Overlay -->
+<span class="absolute inset-0 bg-error opacity-40 w-0 transition-none pointer-events-none" id="purgeProgress"></span>
+<span class="material-symbols-outlined text-xl" style="font-variation-settings: 'FILL' 1;">lock</span>
+<span class="relative z-10 font-title-md text-title-md font-semibold tracking-wide" id="purgeBtnLabel">Hold 5s Safety Lock</span>
+</button>
+<p class="text-center font-label-sm text-label-sm text-on-surface-variant/80">
+        Requires continuous 5-second press to initiate encrypted wipe protocol.
+      </p>
+</div>
+</section>
+<!-- Version Info & Cryptographic Status Footnote -->
+<footer class="pt-space-sm pb-space-xs text-center space-y-1">
+<div class="flex items-center justify-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-sm text-primary" style="font-variation-settings: 'FILL' 1;">verified_user</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Expense Trace v2.4.1 (Build 8902)</span>
+</div>
+<p class="font-body-sm text-body-sm text-outline tracking-tight">
+      Military-Grade AES-256-GCM • End-to-End Encrypted
+    </p>
+</footer>
+<!-- Micro-Interactions Script for 5s Hold-to-Purge Safety Lock -->
+<script>
+    (function initSafetyPurgeMechanism() {
+      const btn = document.getElementById('safetyPurgeBtn');
+      const progressBar = document.getElementById('purgeProgress');
+      const label = document.getElementById('purgeBtnLabel');
+      let holdTimer = null;
+      let startTime = 0;
+      let animFrame = null;
+      const HOLD_DURATION = 5000;
+
+      if (!btn || !progressBar || !label) return;
+
+      function startHold(e) {
+        e.preventDefault();
+        startTime = Date.now();
+        label.textContent = "Releasing safety lock... 5s";
+        
+        function updateProgress() {
+          const elapsed = Date.now() - startTime;
+          const percentage = Math.min((elapsed / HOLD_DURATION) * 100, 100);
+          const remainingSec = Math.max(1, Math.ceil((HOLD_DURATION - elapsed) / 1000));
+          
+          progressBar.style.width = percentage + '%';
+          label.textContent = `Erasing storage in ${remainingSec}s...`;
+
+          if (elapsed < HOLD_DURATION) {
+            animFrame = requestAnimationFrame(updateProgress);
+          } else {
+            // Completed 5 seconds hold
+            progressBar.style.width = '100%';
+            label.textContent = "Purge Initiated • Database Wiped";
+            btn.classList.remove('bg-error-container');
+            btn.classList.add('bg-error');
+            if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 200]);
+            setTimeout(() => {
+              cancelHold();
+              label.textContent = "Data Cache Reset Complete";
+            }, 2500);
+          }
+        }
+        animFrame = requestAnimationFrame(updateProgress);
+      }
+
+      function cancelHold() {
+        if (animFrame) cancelAnimationFrame(animFrame);
+        progressBar.style.width = '0%';
+        if (label.textContent !== "Data Cache Reset Complete") {
+          label.textContent = "Hold 5s Safety Lock";
+        }
+      }
+
+      btn.addEventListener('mousedown', startHold);
+      btn.addEventListener('touchstart', startHold, { passive: false });
+      btn.addEventListener('mouseup', cancelHold);
+      btn.addEventListener('mouseleave', cancelHold);
+      btn.addEventListener('touchend', cancelHold);
+      btn.addEventListener('touchcancel', cancelHold);
+    })();
+  </script>
+</div></main><nav class="fixed bottom-0 w-full z-50 pb-safe pointer-events-none" data-active-classes="text-primary"><div class="px-gutter pb-space-sm flex justify-center w-full"><div class="pointer-events-auto w-full max-w-sm h-16 bg-surface-container-lowest/80 backdrop-blur-xl rounded-full px-space-sm flex items-center justify-around shadow-[0_8px_32px_rgba(0,0,0,0.6)] ring-1 ring-outline-variant/30"><a class="flex flex-col items-center justify-center w-12 h-12 text-on-surface-variant transition-colors hover:text-on-surface" data-path="home-dashboard" href="#"><span class="material-symbols-outlined text-2xl">grid_view</span><span class="font-label-sm text-label-sm mt-0.5">Home</span></a><a class="flex flex-col items-center justify-center w-12 h-12 text-on-surface-variant transition-colors hover:text-on-surface" data-path="spending-analytics" href="#"><span class="material-symbols-outlined text-2xl">analytics</span><span class="font-label-sm text-label-sm mt-0.5">Stats</span></a><div class="relative flex items-center justify-center -top-3"><a class="w-14 h-14 rounded-full bg-gradient-to-tr from-primary-container to-secondary flex items-center justify-center text-on-primary shadow-[0_0_24px_-2px_rgba(79,219,200,0.45)] hover:scale-105 active:scale-95 transition-transform" data-path="add-transaction" href="#"><span class="material-symbols-outlined text-3xl font-bold">add</span></a></div><a class="flex flex-col items-center justify-center w-12 h-12 text-on-surface-variant transition-colors hover:text-on-surface" data-path="activity-ledger" href="#"><span class="material-symbols-outlined text-2xl">receipt_long</span><span class="font-label-sm text-label-sm mt-0.5">Activity</span></a><a aria-current="page" class="flex flex-col items-center justify-center w-12 h-12 transition-colors text-primary" data-path="financial-profile" href="#"><span class="material-symbols-outlined text-2xl">person</span><span class="font-label-sm text-label-sm mt-0.5">Profile</span></a></div></div></nav></body></html>

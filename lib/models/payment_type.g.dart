@@ -17,6 +17,8 @@ class PaymentTypeAdapter extends TypeAdapter<PaymentType> {
         return PaymentType.upi;
       case 1:
         return PaymentType.cash;
+      case 2:
+        return PaymentType.card;
       default:
         return PaymentType.upi;
     }
@@ -30,6 +32,9 @@ class PaymentTypeAdapter extends TypeAdapter<PaymentType> {
         break;
       case PaymentType.cash:
         writer.writeByte(1);
+        break;
+      case PaymentType.card:
+        writer.writeByte(2);
         break;
     }
   }

@@ -1,12 +1,17 @@
-import 'package:expense_trace/models/transaction.dart';
-import 'package:expense_trace/models/transaction_type.dart';
-import 'package:expense_trace/utilities/currency_formatter.dart';
-import 'package:expense_trace/utilities/transaction_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../models/transaction.dart';
+import '../models/transaction_type.dart';
+import '../utilities/app_colors.dart';
+import '../utilities/currency_formatter.dart';
+import '../utilities/export_helper.dart';
+import '../utilities/transaction_provider.dart';
+import '../widgets/user_avatar.dart';
+import 'add_transaction_screen.dart';
 
-enum TransactionFilter { all, weekly, monthly }
+enum LedgerTimeFilter { all, weekly, monthly, custom }
 
 class ExpenseScreen extends StatefulWidget {
   const ExpenseScreen({super.key});
@@ -16,63 +21,203 @@ class ExpenseScreen extends StatefulWidget {
 }
 
 class _ExpenseScreenState extends State<ExpenseScreen> {
-  TransactionFilter _selectedFilter = TransactionFilter.all;
+  final TextEditingController _searchController = TextEditingController();
+  LedgerTimeFilter _timeFilter = LedgerTimeFilter.all;
+  TransactionType? _typeFilter = TransactionType.expense; // default Expenses only
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Transaction> _filterTransactions(List<Transaction> allTxns) {
+    var result = List<Transaction>.from(allTxns);
+
+    // 1. Type Filter
+    if (_typeFilter != null) {
+      result = result.where((tx) => tx.type == _typeFilter).toList();
+    }
+
+    // 2. Time Filter
+    final now = DateTime.now();
+    if (_timeFilter == LedgerTimeFilter.weekly) {
+      final sevenDaysAgo = now.subtract(const Duration(days: 7));
+      result = result.where((tx) => tx.date.isAfter(sevenDaysAgo)).toList();
+    } else if (_timeFilter == LedgerTimeFilter.monthly) {
+      result = result.where((tx) => tx.date.year == now.year && tx.date.month == now.month).toList();
+    }
+
+    // 3. Search query
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isNotEmpty) {
+      result = result.where((tx) {
+        final matchesTitle = tx.title.toLowerCase().contains(query);
+        final matchesCategory = tx.categoryLabel.toLowerCase().contains(query);
+        final matchesAmount = tx.amount.toString().contains(query);
+        return matchesTitle || matchesCategory || matchesAmount;
+      }).toList();
+    }
+
+    return result;
+  }
+
+  Map<DateTime, List<Transaction>> _groupByDate(List<Transaction> txns) {
+    final Map<DateTime, List<Transaction>> groups = {};
+    for (var tx in txns) {
+      final d = DateTime(tx.date.year, tx.date.month, tx.date.day);
+      if (!groups.containsKey(d)) {
+        groups[d] = [];
+      }
+      groups[d]!.add(tx);
+    }
+    return groups;
+  }
+
+  String _formatGroupDate(DateTime d) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+
+    if (d == today) {
+      return 'Today • ${DateFormat('d MMM y').format(d)}';
+    } else if (d == yesterday) {
+      return 'Yesterday • ${DateFormat('d MMM y').format(d)}';
+    } else {
+      return DateFormat('d MMM y').format(d);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          "Transaction History",
-          style: theme.textTheme.titleLarge,
-        ),
-      ),
-      body: Column(
+      backgroundColor: AppColor.background,
+      body: Stack(
         children: [
-          _buildFilterRow(context),
-          Expanded(
+          // Atmospheric Glow
+          Positioned(
+            top: 40,
+            left: MediaQuery.of(context).size.width / 2 - 140,
+            child: Container(
+              width: 280,
+              height: 140,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColor.primary.withValues(alpha: 0.10),
+              ),
+            ),
+          ),
+
+          SafeArea(
+            bottom: false,
             child: Consumer<TransactionProvider>(
               builder: (context, provider, child) {
-                final filteredTransactions =
-                    _filterTransactions(provider.transactions);
+                final filtered = _filterTransactions(provider.transactions);
+                final grouped = _groupByDate(filtered);
+                final sortedKeys = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
 
-                if (filteredTransactions.isEmpty) {
-                  return _buildEmptyState(context);
-                }
+                return CustomScrollView(
+                  slivers: [
+                    // Top App Header
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                        child: _buildTopHeader(context, provider),
+                      ),
+                    ),
 
-                final groupedTransactions =
-                    _groupTransactionsByDate(filteredTransactions);
-                final sortedDates = groupedTransactions.keys.toList()
-                  ..sort((a, b) => b.compareTo(a));
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 12),
+                            // Search and Filter Hub
+                            _buildSearchAndFilters(context),
+                            const SizedBox(height: 16),
 
-                return ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  itemCount: sortedDates.length + 1, // Add space for navbar
-                  itemBuilder: (context, index) {
-                    if (index == sortedDates.length) {
-                      return const SizedBox(height: 100);
-                    }
-                    final date = sortedDates[index];
-                    final txs = groupedTransactions[date]!;
+                            // Monthly Aggregate Summary Strip
+                            _buildAggregateSummary(provider),
+                            const SizedBox(height: 20),
 
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 15),
-                          child: Text(
-                            _formatDateHeader(date),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                            ),
-                          ),
+                            // Chronological Grouped List
+                            if (sortedKeys.isNotEmpty) ...[
+                              ...sortedKeys.map((dateKey) {
+                                final txList = grouped[dateKey]!;
+                                final totalForDay = txList.fold<double>(
+                                  0.0,
+                                  (sum, t) => t.type == TransactionType.expense
+                                      ? sum + t.amount
+                                      : sum - t.amount,
+                                );
+
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 16),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      // Group Header
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Container(
+                                                width: 6,
+                                                height: 6,
+                                                decoration: const BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  color: AppColor.primary,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                _formatGroupDate(dateKey),
+                                                style: GoogleFonts.inter(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: AppColor.onSurface,
+                                                  letterSpacing: 0.5,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          Text(
+                                            '-${provider.currencySymbol}${totalForDay.abs().toStringAsFixed(2)}',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700,
+                                              color: totalForDay >= 0
+                                                  ? AppColor.tertiary
+                                                  : AppColor.primary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+
+                                      // Items in Group
+                                      ...txList.map(
+                                        (tx) => Padding(
+                                          padding: const EdgeInsets.only(bottom: 8),
+                                          child: _buildDismissibleTxItem(context, tx, provider),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }),
+                            ] else ...[
+                              _buildEmptyState(context),
+                            ],
+
+                            const SizedBox(height: 120), // Spacing for floating navbar
+                          ],
                         ),
-                        ...txs.map((tx) => _buildTransactionItem(context, tx, provider)),
-                      ],
-                    );
-                  },
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
@@ -82,209 +227,517 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     );
   }
 
-  Widget _buildFilterRow(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      child: Row(
-        children: [
-          _buildFilterChip("All", TransactionFilter.all),
-          const SizedBox(width: 10),
-          _buildFilterChip("Weekly", TransactionFilter.weekly),
-          const SizedBox(width: 10),
-          _buildFilterChip("Monthly", TransactionFilter.monthly),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFilterChip(String label, TransactionFilter filter) {
-    final isSelected = _selectedFilter == filter;
-    return ChoiceChip(
-      label: Text(label),
-      selected: isSelected,
-      onSelected: (selected) {
-        if (selected) {
-          setState(() {
-            _selectedFilter = filter;
-          });
-        }
-      },
-    );
-  }
-
-  List<Transaction> _filterTransactions(List<Transaction> transactions) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-
-    switch (_selectedFilter) {
-      case TransactionFilter.weekly:
-        final sevenDaysAgo = today.subtract(const Duration(days: 7));
-        return transactions.where((tx) => tx.date.isAfter(sevenDaysAgo)).toList();
-      case TransactionFilter.monthly:
-        return transactions
-            .where((tx) => tx.date.month == now.month && tx.date.year == now.year)
-            .toList();
-      case TransactionFilter.all:
-        return transactions;
-    }
-  }
-
-  Map<DateTime, List<Transaction>> _groupTransactionsByDate(
-      List<Transaction> transactions) {
-    Map<DateTime, List<Transaction>> grouped = {};
-    for (var tx in transactions) {
-      final date = DateTime(tx.date.year, tx.date.month, tx.date.day);
-      if (grouped[date] == null) {
-        grouped[date] = [];
-      }
-      grouped[date]!.add(tx);
-    }
-    return grouped;
-  }
-
-  String _formatDateHeader(DateTime date) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-
-    if (date == today) return "Today";
-    if (date == yesterday) return "Yesterday";
-    return DateFormat('MMMM dd, yyyy').format(date);
-  }
-
-  Widget _buildTransactionItem(BuildContext context, Transaction tx, TransactionProvider provider) {
-    final theme = Theme.of(context);
-    final isIncome = tx.type == TransactionType.income;
-
-    return Dismissible(
-      key: Key(tx.id),
-      direction: DismissDirection.endToStart,
-      confirmDismiss: (direction) async {
-        return await showDialog(
-          context: context,
-          builder: (BuildContext context) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+  Widget _buildTopHeader(BuildContext context, TransactionProvider provider) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppColor.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColor.outlineVariant.withValues(alpha: 0.5)),
               ),
-              title: Text(
-                "Warning",
-                style: theme.textTheme.titleLarge,
+              child: const Center(
+                child: Icon(Icons.receipt_long_rounded, color: AppColor.primary, size: 20),
               ),
-              content: Text(
-                "Are you sure you want to delete this transaction? This action cannot be undone.",
-                style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'Activity Ledger',
+              style: GoogleFonts.outfit(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColor.onSurface,
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  child: Text(
-                    "Cancel",
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.grey,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  child: Text(
-                    "Delete",
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.red,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
-      onDismissed: (_) => provider.deleteTransaction(tx.id),
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        decoration: BoxDecoration(
-          color: Colors.red.shade100,
-          borderRadius: BorderRadius.circular(18),
+            ),
+          ],
         ),
-        child: Icon(Icons.delete_outline, color: Colors.red.shade700),
-      ),
-      child: Card(
-        margin: const EdgeInsets.only(bottom: 12),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
+        Row(
+          children: [
+            IconButton(
+              icon: const Icon(Icons.file_download_outlined, color: AppColor.primary),
+              onPressed: () => ExportHelper.showExportOptions(context, provider),
+              tooltip: 'Export Statement',
+            ),
+            const UserAvatar(),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSearchAndFilters(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'ARCHIVE',
+          style: GoogleFonts.inter(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: AppColor.primary,
+            letterSpacing: 1.2,
+          ),
+        ),
+        Text(
+          'Activity Ledger',
+          style: GoogleFonts.outfit(
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            color: AppColor.onSurface,
+            letterSpacing: -0.5,
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Quick Search Bar
+        Container(
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: AppColor.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColor.outlineVariant.withValues(alpha: 0.3)),
+          ),
           child: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: tx.category.color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(tx.category.icon, color: tx.category.color, size: 22),
-              ),
-              const SizedBox(width: 15),
+              const Icon(Icons.search_rounded, color: AppColor.outline, size: 20),
+              const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tx.title,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      tx.category.label,
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ],
+                child: TextField(
+                  controller: _searchController,
+                  style: GoogleFonts.inter(fontSize: 13, color: AppColor.onSurface),
+                  decoration: InputDecoration(
+                    hintText: 'Search merchants, categories, or amounts...',
+                    hintStyle: GoogleFonts.inter(fontSize: 13, color: AppColor.outline),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                    fillColor: Colors.transparent,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  onChanged: (val) => setState(() {}),
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    "${isIncome ? '+' : '-'} ${CurrencyFormatter.format(tx.amount)}",
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: isIncome ? Colors.green : Colors.red,
-                    ),
+              if (_searchController.text.isNotEmpty)
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 16, color: AppColor.outline),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() {});
+                  },
+                ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        // Horizontal Pill Filter Rail
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: Row(
+            children: [
+              _buildFilterChip('All', LedgerTimeFilter.all),
+              const SizedBox(width: 8),
+              _buildFilterChip('Weekly', LedgerTimeFilter.weekly),
+              const SizedBox(width: 8),
+              _buildFilterChip('Monthly', LedgerTimeFilter.monthly),
+              const SizedBox(width: 8),
+              _buildFilterChip('Custom Range', LedgerTimeFilter.custom),
+              const SizedBox(width: 8),
+
+              // Segmented Type Filter Toggle
+              InkWell(
+                onTap: () {
+                  setState(() {
+                    if (_typeFilter == TransactionType.expense) {
+                      _typeFilter = TransactionType.income;
+                    } else if (_typeFilter == TransactionType.income) {
+                      _typeFilter = null; // All
+                    } else {
+                      _typeFilter = TransactionType.expense;
+                    }
+                  });
+                },
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: AppColor.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppColor.outlineVariant.withValues(alpha: 0.3)),
                   ),
-                  Text(
-                    tx.paymentType.name.toUpperCase(),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      letterSpacing: 1,
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
-                    ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.tune_rounded, size: 14, color: AppColor.primary),
+                      const SizedBox(width: 6),
+                      Text(
+                        _typeFilter == TransactionType.expense
+                            ? 'Expenses Only'
+                            : _typeFilter == TransactionType.income
+                                ? 'Income Only'
+                                : 'All Flows',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColor.onSurface,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColor.primary,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFilterChip(String label, LedgerTimeFilter filter) {
+    final isSelected = _timeFilter == filter;
+    return InkWell(
+      onTap: () => setState(() => _timeFilter = filter),
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColor.primary : AppColor.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: isSelected ? AppColor.primary : AppColor.outlineVariant.withValues(alpha: 0.3),
+          ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: AppColor.primary.withValues(alpha: 0.3),
+                    blurRadius: 10,
+                  )
+                ]
+              : null,
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: isSelected ? AppColor.onPrimary : AppColor.onSurfaceVariant,
           ),
         ),
       ),
     );
   }
 
-  Widget _buildEmptyState(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+  Widget _buildAggregateSummary(TransactionProvider provider) {
+    final now = DateTime.now();
+    final monthName = DateFormat('MMMM').format(now);
+    final count = provider.transactions.length;
+    final spent = provider.totalExpense;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColor.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColor.outlineVariant.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Icon(Icons.history_toggle_off_rounded,
-              size: 80, color: theme.colorScheme.onSurface.withValues(alpha: 0.1)),
-          const SizedBox(height: 20),
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColor.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.stacked_bar_chart_rounded, color: AppColor.primary, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$monthName Aggregated'.toUpperCase(),
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: AppColor.outline,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Text(
+                        CurrencyFormatter.format(spent),
+                        style: GoogleFonts.outfit(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppColor.tertiary,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'spent',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: AppColor.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColor.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$count Txns',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColor.onSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  const Icon(Icons.south_east_rounded, color: AppColor.primary, size: 12),
+                  const SizedBox(width: 2),
+                  Text(
+                    '-12% vs Sep',
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: AppColor.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDismissibleTxItem(BuildContext context, Transaction tx, TransactionProvider provider) {
+    final isIncome = tx.type == TransactionType.income;
+
+    return Dismissible(
+      key: Key(tx.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        decoration: BoxDecoration(
+          color: AppColor.errorContainer,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.delete_sweep_rounded, color: AppColor.onErrorContainer, size: 22),
+            Text(
+              'Delete',
+              style: GoogleFonts.inter(fontSize: 10, color: AppColor.onErrorContainer),
+            ),
+          ],
+        ),
+      ),
+      onDismissed: (_) {
+        provider.deleteTransaction(tx.id);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${tx.title} deleted'),
+            action: SnackBarAction(
+              label: 'Undo',
+              textColor: AppColor.primary,
+              onPressed: () {
+                provider.addTransaction(tx);
+              },
+            ),
+          ),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColor.surfaceContainer,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColor.outlineVariant.withValues(alpha: 0.25)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColor.surfaceContainerHighest,
+              ),
+              child: Icon(
+                tx.category.icon,
+                color: isIncome ? AppColor.primary : AppColor.tertiary,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tx.title,
+                    style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColor.onSurface,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Text(
+                        DateFormat('hh:mm a').format(tx.date),
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: AppColor.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: AppColor.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          tx.paymentType.name.toUpperCase(),
+                          style: GoogleFonts.inter(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w600,
+                            color: AppColor.outline,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              '${isIncome ? '+' : '-'}${CurrencyFormatter.format(tx.amount)}',
+              style: GoogleFonts.outfit(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: isIncome ? AppColor.primary : AppColor.tertiary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+      margin: const EdgeInsets.only(top: 8),
+      decoration: BoxDecoration(
+        color: AppColor.surfaceContainer,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColor.outlineVariant.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColor.surfaceContainerHighest,
+            ),
+            child: const Icon(
+              Icons.receipt_long_rounded,
+              color: AppColor.primary,
+              size: 28,
+            ),
+          ),
+          const SizedBox(height: 14),
           Text(
-            "No transactions found",
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
-              fontWeight: FontWeight.w500,
+            'No transactions found',
+            style: GoogleFonts.outfit(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              color: AppColor.onSurface,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Your activity ledger is fresh. Tap below or scan a receipt to record your first transaction.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: AppColor.onSurfaceVariant,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 18),
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const AddTransactionScreen(),
+                ),
+              );
+            },
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: AppColor.primary),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            ),
+            icon: const Icon(Icons.add_rounded, size: 18, color: AppColor.primary),
+            label: Text(
+              'Add Transaction',
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColor.primary,
+              ),
             ),
           ),
         ],

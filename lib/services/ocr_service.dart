@@ -5,9 +5,17 @@ import 'package:flutter/foundation.dart';
 class BillScanResult {
   final double? amount;
   final String? title;
+  final String category;
   final DateTime? date;
+  final String? imagePath;
 
-  BillScanResult({this.amount, this.title, this.date});
+  BillScanResult({
+    this.amount,
+    this.title,
+    this.category = 'Others',
+    this.date,
+    this.imagePath,
+  });
 }
 
 class _AmountCandidate {
@@ -38,7 +46,167 @@ class OcrService {
   final _picker = ImagePicker();
   final _textRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
 
-  Future<BillScanResult?> scanBill() async {
+  static const Map<String, List<String>> _categoryKeywords = {
+    'Food': [
+      'restaurant',
+      'cafe',
+      'coffee',
+      'starbucks',
+      'zomato',
+      'swiggy',
+      'dominos',
+      'pizza',
+      'burger',
+      'kfc',
+      'mcdonald',
+      'bakery',
+      'bistro',
+      'diner',
+      'food',
+      'biryani',
+      'chai',
+      'tea',
+      'kitchen',
+      'grocery',
+      'supermarket',
+      'blinkit',
+      'zepto',
+      'instamart',
+      'bigbasket',
+    ],
+    'Transportation': [
+      'uber',
+      'ola',
+      'rapido',
+      'metro',
+      'irctc',
+      'railway',
+      'flight',
+      'airline',
+      'indigo',
+      'fuel',
+      'petrol',
+      'diesel',
+      'shell',
+      'hpcl',
+      'bpcl',
+      'iocl',
+      'parking',
+      'toll',
+      'fastag',
+      'cab',
+      'taxi',
+      'bus',
+      'transport',
+    ],
+    'Entertainment': [
+      'netflix',
+      'spotify',
+      'prime video',
+      'hotstar',
+      'bookmyshow',
+      'pvr',
+      'inox',
+      'cinema',
+      'movie',
+      'theatre',
+      'theater',
+      'gaming',
+      'steam',
+      'playstation',
+      'concert',
+      'ticket',
+      'lounge',
+    ],
+    'Utilities': [
+      'electricity',
+      'water bill',
+      'gas bill',
+      'broadband',
+      'wifi',
+      'fiber',
+      'airtel',
+      'jio',
+      'vodafone',
+      'bsnl',
+      'recharge',
+      'utility',
+      'power',
+      'bescom',
+      'tata power',
+      'cylinder',
+    ],
+    'Shopping': [
+      'amazon',
+      'flipkart',
+      'myntra',
+      'ajio',
+      'nykaa',
+      'zara',
+      'uniqlo',
+      'mall',
+      'store',
+      'retail',
+      'apparel',
+      'fashion',
+      'footwear',
+      'shoes',
+      'electronics',
+      'croma',
+      'reliance digital',
+      'ikea',
+      'dmart',
+    ],
+    'Health': [
+      'pharmacy',
+      'medical',
+      'hospital',
+      'clinic',
+      'apollo',
+      'medplus',
+      'pharmeasy',
+      '1mg',
+      'netmeds',
+      'doctor',
+      'dental',
+      'diagnostic',
+      'pathology',
+      'health',
+      'wellness',
+      'gym',
+      'fitness',
+    ],
+    'Education': [
+      'udemy',
+      'coursera',
+      'stationery',
+      'book',
+      'school',
+      'college',
+      'university',
+      'tuition',
+      'course',
+      'exam',
+      'academy',
+      'library',
+    ],
+  };
+
+  /// Infers an expense category from OCR text and merchant title.
+  static String inferCategory(String text, {String? title}) {
+    final haystack = '${title ?? ''} $text'.toLowerCase();
+    for (final entry in _categoryKeywords.entries) {
+      for (final keyword in entry.value) {
+        final pattern = RegExp(r'\b' + RegExp.escape(keyword) + r'\b');
+        if (pattern.hasMatch(haystack)) {
+          return entry.key;
+        }
+      }
+    }
+    return 'Others';
+  }
+
+  Future<BillScanResult?> scanBill({bool autoCategorize = true}) async {
     try {
       final XFile? image = await _picker.pickImage(
         source: ImageSource.camera,
@@ -52,14 +220,18 @@ class OcrService {
       final inputImage = InputImage.fromFilePath(image.path);
       final RecognizedText recognizedText = await _textRecognizer.processImage(inputImage);
 
-      return _parseRecognizedText(recognizedText);
+      return _parseRecognizedText(
+        recognizedText,
+        imagePath: image.path,
+        autoCategorize: autoCategorize,
+      );
     } catch (e) {
       debugPrint("OCR Error: $e");
       return null;
     }
   }
 
-  Future<BillScanResult?> pickFromGallery() async {
+  Future<BillScanResult?> pickFromGallery({bool autoCategorize = true}) async {
     try {
       final XFile? image = await _picker.pickImage(
         source: ImageSource.gallery,
@@ -73,21 +245,29 @@ class OcrService {
       final inputImage = InputImage.fromFilePath(image.path);
       final RecognizedText recognizedText = await _textRecognizer.processImage(inputImage);
 
-      return _parseRecognizedText(recognizedText);
+      return _parseRecognizedText(
+        recognizedText,
+        imagePath: image.path,
+        autoCategorize: autoCategorize,
+      );
     } catch (e) {
       debugPrint("OCR Error: $e");
       return null;
     }
   }
 
-  BillScanResult _parseRecognizedText(RecognizedText recognizedText) {
-    if (recognizedText.text.isEmpty) return BillScanResult();
+  BillScanResult _parseRecognizedText(
+    RecognizedText recognizedText, {
+    String? imagePath,
+    bool autoCategorize = true,
+  }) {
+    if (recognizedText.text.isEmpty) return BillScanResult(imagePath: imagePath);
 
     String? title;
     double? amount;
     List<_AmountCandidate> candidates = [];
 
-    final currencyPattern = RegExp(r'₹|Rs|RS|INR|\$');
+    final currencyPattern = RegExp(r'₹|Rs|RS|INR|\$|€|£|¥');
     final genericNumberPattern = RegExp(r'\d+(?:[.,]\d{1,2})?');
     final contextPenaltyPattern = RegExp(r'bank|account|a/c|ending|id|mobile|card|xxx', caseSensitive: false);
     final upiTitleKeywords = RegExp(r'paid to|sent to|to ', caseSensitive: false);
@@ -162,10 +342,16 @@ class OcrService {
       amount = candidates.first.value;
     }
 
+    final category = autoCategorize
+        ? inferCategory(recognizedText.text, title: title)
+        : 'Others';
+
     return BillScanResult(
       amount: amount,
       title: title,
+      category: category,
       date: DateTime.now(),
+      imagePath: imagePath,
     );
   }
 

@@ -1,5 +1,6 @@
 import 'package:expense_trace/models/transaction.dart';
 import 'package:expense_trace/models/transaction_type.dart';
+import 'package:expense_trace/utilities/currency_formatter.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -18,8 +19,10 @@ class PdfService {
     required double totalExpense,
     required double balance,
     String? reportTitle,
+    String? currencySymbol,
     bool isShare = false,
   }) async {
+    final activeSymbol = currencySymbol ?? CurrencyFormatter.symbol;
     final font = await PdfGoogleFonts.poppinsRegular();
     final boldFont = await PdfGoogleFonts.poppinsBold();
     
@@ -39,11 +42,11 @@ class PdfService {
           return [
             _buildHeader(dateFormat.format(DateTime.now()), reportTitle),
             pw.SizedBox(height: 24),
-            _buildSummaryCards(totalIncome, totalExpense, balance),
+            _buildSummaryCards(totalIncome, totalExpense, balance, activeSymbol),
             pw.SizedBox(height: 32),
-            ..._buildCategoryTable(transactions, totalExpense),
+            ..._buildCategoryTable(transactions, totalExpense, activeSymbol),
             pw.SizedBox(height: 32),
-            ..._buildTransactionTable(transactions, dateFormat),
+            ..._buildTransactionTable(transactions, dateFormat, activeSymbol),
           ];
         },
       ),
@@ -96,13 +99,18 @@ class PdfService {
     );
   }
 
-  static pw.Widget _buildSummaryCards(double income, double expense, double balance) {
+  static pw.Widget _buildSummaryCards(
+    double income,
+    double expense,
+    double balance,
+    String symbol,
+  ) {
     return pw.Row(
       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
       children: [
-        _summaryCard('Total Income', '₹${income.toStringAsFixed(0)}', _green),
-        _summaryCard('Total Expense', '₹${expense.toStringAsFixed(0)}', _red),
-        _summaryCard('Balance', '₹${balance.toStringAsFixed(0)}', _indigo),
+        _summaryCard('Total Income', '$symbol${income.toStringAsFixed(0)}', _green),
+        _summaryCard('Total Expense', '$symbol${expense.toStringAsFixed(0)}', _red),
+        _summaryCard('Balance', '$symbol${balance.toStringAsFixed(0)}', _indigo),
       ],
     );
   }
@@ -130,7 +138,11 @@ class PdfService {
     );
   }
 
-  static List<pw.Widget> _buildCategoryTable(List<Transaction> transactions, double totalExpense) {
+  static List<pw.Widget> _buildCategoryTable(
+    List<Transaction> transactions,
+    double totalExpense,
+    String symbol,
+  ) {
     final expenses = transactions.where((tx) => tx.type == TransactionType.expense).toList();
     final totals = <String, double>{};
     for (var tx in expenses) {
@@ -150,7 +162,7 @@ class PdfService {
           final percentage = totalExpense > 0 ? (e.value / totalExpense) * 100 : 0.0;
           return [
             e.key.toUpperCase(),
-            '₹${e.value.toStringAsFixed(0)}',
+            '$symbol${e.value.toStringAsFixed(0)}',
             '${percentage.toStringAsFixed(1)}%',
           ];
         }).toList(),
@@ -166,7 +178,11 @@ class PdfService {
     ];
   }
 
-  static List<pw.Widget> _buildTransactionTable(List<Transaction> transactions, DateFormat format) {
+  static List<pw.Widget> _buildTransactionTable(
+    List<Transaction> transactions,
+    DateFormat format,
+    String symbol,
+  ) {
     return [
       pw.Text('Detailed Transactions',
           style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
@@ -179,7 +195,7 @@ class PdfService {
             tx.title,
             tx.categoryLabel.toUpperCase(),
             tx.type.name.toUpperCase(),
-            '₹${tx.amount.toStringAsFixed(0)}',
+            '$symbol${tx.amount.toStringAsFixed(0)}',
           ];
         }).toList(),
         headerStyle: pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold),

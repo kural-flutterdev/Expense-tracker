@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_stack" name="shell-type"/><title>Expense Trace</title><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "surface-bright": "#393939", "on-primary-fixed": "#00201c", "surface-tint": "#4fdbc8", "secondary-fixed": "#62fae3", "on-primary-fixed-variant": "#005048", "on-tertiary-fixed": "#400010", "primary-fixed-dim": "#4fdbc8", "surface-container-low": "#1c1b1b", "tertiary-fixed": "#ffdadc", "error-container": "#93000a", "background": "#131313", "inverse-on-surface": "#313030", "on-tertiary": "#67001f", "on-primary": "#003731", "outline": "#859490", "inverse-surface": "#e5e2e1", "error": "#ffb4ab", "primary": "#4fdbc8", "primary-fixed": "#71f8e4", "primary-container": "#14b8a6", "on-error-container": "#ffdad6", "surface-container": "#201f1f", "surface-dim": "#131313", "on-background": "#e5e2e1", "tertiary-fixed-dim": "#ffb2b9", "secondary-fixed-dim": "#3cddc7", "outline-variant": "#3c4947", "on-surface-variant": "#bbcac6", "on-tertiary-container": "#770827", "on-surface": "#e5e2e1", "inverse-primary": "#006b5f", "surface": "#131313", "on-primary-container": "#00423b", "on-secondary-container": "#004d44", "tertiary": "#ffb2b9", "secondary-container": "#03c6b2", "on-secondary": "#003731", "on-tertiary-fixed-variant": "#891933", "on-error": "#690005", "surface-container-lowest": "#0e0e0e", "on-secondary-fixed": "#00201c", "surface-container-high": "#2a2a2a", "tertiary-container": "#ff7a8c", "surface-container-highest": "#353534", "surface-variant": "#353534", "secondary": "#44e2cd", "on-secondary-fixed-variant": "#005047" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-lg": "1.5rem", "space-sm": "0.5rem", "margin-sm": "1rem", "margin-lg": "2rem", "space-md": "1rem", "margin": "1.25rem", "space-xl": "2rem", "gutter": "1rem", "space-xs": "0.25rem" }, "fontFamily": { "numeric-metric-lg": ["Outfit"], "body-sm": ["Inter"], "label-md": ["Inter"], "body-lg": ["Inter"], "display-lg": ["Outfit"], "headline-md": ["Outfit"], "display-lg-mobile": ["Outfit"], "numeric-metric-md": ["Outfit"], "headline-sm": ["Outfit"], "title-md": ["Inter"], "headline-lg": ["Outfit"], "body-md": ["Inter"], "label-sm": ["Inter"] }, "fontSize": { "numeric-metric-lg": ["36px", { "lineHeight": "42px", "letterSpacing": "-0.03em", "fontWeight": "700" }], "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }], "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "600" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "display-lg": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.03em", "fontWeight": "700" }], "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.025em", "fontWeight": "700" }], "numeric-metric-md": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "title-md": ["16px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "label-sm": ["10px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "600" }] } } } }</script><style>@layer base{html,body{width:100%;margin:0;padding:0;background-color:#131313;color:#e5e2e1;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-on-surface antialiased min-h-screen flex flex-col"><header class="fixed top-0 w-full z-50 pt-safe bg-surface/80 backdrop-blur-xl"><div class="h-16 px-gutter flex items-center justify-between"><div class="flex items-center gap-space-sm"><button aria-label="Go Back" class="w-11 h-11 flex items-center justify-center rounded-full text-on-surface hover:text-primary transition-colors" onclick="history.back()"><span class="material-symbols-outlined text-2xl">arrow_back_ios_new</span></button><img alt="Expense Trace Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrAUy8rBjxmDZA83X4UcvsorlSeZTbuXSuANH31c7jf3DGb3Ub6w9_M_QHEdHapkMgXtD2cKU6Tov5WlB02o3RFhNsCNydJGRW2wZUnd-c0OrnB1RxMn-NjujvzITkClRip_OZAnS5Pw5wB_VFIBcM9OXVKjk3zPFkcnKx_wPFxQtlBQqKTf2_WIsxTiTM9VuYeXRaV114LmXk6PwZGiV8gRor-Ob6dNlMbEnwAY2w"/><h1 class="font-headline-sm text-headline-sm text-on-surface tracking-tight">Receipt Scanner</h1></div><div class="flex items-center gap-space-xs"><button aria-label="Notifications" class="w-11 h-11 flex items-center justify-center rounded-full text-on-surface-variant hover:text-primary transition-colors"><span class="material-symbols-outlined text-2xl">notifications</span></button><div class="w-11 h-11 flex items-center justify-center"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-outline-variant/40" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB5DCyxD9kNc4vY6pDX19VwGURi9wbeOUCr4Tw7n5mvrVGXfha82l-ZKarN_ThNfRaLAYDm77wIZrfVS0bBS_mBgJvetCC5nSGp-uWlaiRyp-OaiqWHR-5hCHcWIZlb9AK4MKe44nvDR9KCxMkueMkGxLxLHVPWlBC_Db5BLntVJPyvs6UeuGLFBojz7NNuFG79Vy5h-qVKFLuOVs5Ihlbx8csr9b6mO190g6cy_A"/></div></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 pb-safe bg-surface"><div class="flex flex-col w-full relative select-none">
+<!-- Top Viewport Floating Camera HUD Controls -->
+<div class="w-full px-margin pt-space-xs pb-space-sm flex items-center justify-between z-20">
+<button aria-label="Dismiss Scanner" class="w-11 h-11 flex items-center justify-center rounded-full bg-surface-container-high/80 backdrop-blur-md text-on-surface hover:text-primary transition-all active:scale-95 shadow-md" onclick="window.history.back()" type="button">
+<span class="material-symbols-outlined text-title-md">close</span>
+</button>
+<!-- AI Document Detection Badge -->
+<div class="flex items-center gap-space-xs px-3 py-1.5 rounded-full bg-surface-container-lowest/80 backdrop-blur-md shadow-sm">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+</span>
+<span class="font-label-md text-label-md text-primary tracking-wide">Receipt Auto-Detect: Active</span>
+</div>
+<!-- Flash Toggle Action -->
+<button aria-label="Toggle Flash" class="w-11 h-11 flex items-center justify-center rounded-full bg-surface-container-high/80 backdrop-blur-md text-primary transition-all active:scale-95 shadow-md" id="flash-toggle-btn" type="button">
+<span class="material-symbols-outlined text-title-md" style="font-variation-settings: 'FILL' 1;">flash_on</span>
+</button>
+</div>
+<!-- Camera Viewport Section with Simulated Optical Recognition -->
+<div class="relative w-full px-margin flex flex-col items-center">
+<div class="relative w-full aspect-[3/4] max-h-[460px] rounded-xl overflow-hidden bg-surface-container-lowest shadow-2xl flex items-center justify-center">
+<!-- Simulated Camera Live Feed: Real Physical Cafe Paper Receipt -->
+<img class="w-full h-full object-cover scale-105 brightness-90 contrast-125" data-alt="A macro perspective view of a realistic crinkled physical cafe paper receipt lying on a sleek matte dark titanium desk surface under soft low-key studio lighting with teal ambient accents. The receipt shows clearly printed thermal monochrome typography including Starbucks Coffee logo, items, date 14/10/2024, and total amount." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDPFFGriZUOIL-qzi9DflWLxBRXivJQEMQ-5gDKeqoGHzyVkEyD18Y86jIS3coV9WouqvLhQ5KGS8lpPpqK7hJA8ZAVd5yxhuEcyk1DsNV3j2gJ1hqLeGAUGUnKzAouojOOyfmuXBpz8w3GqOOxNRMrb3C2ncjnm1QGqu9pKrYdmmTB_wAjNihaMqAcBdYHH6ZOYZm9x0h1eD02OEAATeNIgFdoVeKUAU6piKwnmQ"/>
+<!-- Low-Light Camera Sensor Vignette Overlay -->
+<div class="absolute inset-0 bg-radial from-transparent via-background/40 to-background/90 pointer-events-none"></div>
+<!-- Real-time HUD Grid Coordinate Crosshairs -->
+<div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-30">
+<div class="w-full h-[1px] bg-gradient-to-r from-transparent via-primary to-transparent"></div>
+<div class="absolute h-full w-[1px] bg-gradient-to-b from-transparent via-primary to-transparent"></div>
+</div>
+<!-- Laser Scanner Beam Animation -->
+<div class="absolute inset-x-4 top-8 pointer-events-none z-10 animate-[bounce_3s_ease-in-out_infinite]">
+<div class="h-[2px] w-full bg-gradient-to-r from-transparent via-secondary to-transparent shadow-[0_0_12px_#44e2cd]"></div>
+<div class="h-10 w-full bg-gradient-to-b from-secondary/15 to-transparent blur-sm"></div>
+</div>
+<!-- Bounding Frame Corners (Active Lens Target) -->
+<div class="absolute inset-6 pointer-events-none flex flex-col justify-between">
+<div class="flex justify-between w-full">
+<div class="w-8 h-8 rounded-tl-lg bg-transparent shadow-[-3px_-3px_0px_#4fdbc8]"></div>
+<div class="w-8 h-8 rounded-tr-lg bg-transparent shadow-[3px_-3px_0px_#4fdbc8]"></div>
+</div>
+<div class="flex justify-between w-full">
+<div class="w-8 h-8 rounded-bl-lg bg-transparent shadow-[-3px_3px_0px_#4fdbc8]"></div>
+<div class="w-8 h-8 rounded-br-lg bg-transparent shadow-[3px_3px_0px_#4fdbc8]"></div>
+</div>
+</div>
+<!-- Dynamic Optical Character Bounding Box 1: Store Identifier -->
+<div class="absolute top-[22%] left-[16%] right-[16%] p-1.5 rounded bg-primary-container/20 backdrop-blur-[2px] flex items-center justify-between shadow-[0_0_10px_rgba(20,184,166,0.25)]">
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+<span class="font-label-sm text-label-sm text-on-surface uppercase tracking-wider font-semibold">Starbucks Coffee</span>
+</div>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded bg-primary text-on-primary font-bold">99%</span>
+</div>
+<!-- Dynamic Optical Character Bounding Box 2: Transaction Timestamp -->
+<div class="absolute top-[38%] left-[20%] px-2.5 py-1 rounded bg-surface-container-high/80 backdrop-blur-[2px] flex items-center gap-1.5 shadow-sm">
+<span class="material-symbols-outlined text-xs text-primary">calendar_today</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono">14/10/2024</span>
+</div>
+<!-- Dynamic Optical Character Bounding Box 3: Total Sum (High Priority) -->
+<div class="absolute bottom-[28%] left-[14%] right-[14%] p-2 rounded-lg bg-surface-container-lowest/90 backdrop-blur-md flex items-center justify-between shadow-[0_0_20px_rgba(20,184,166,0.35)] animate-pulse">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-primary tracking-widest font-bold">AMOUNT DETECTED</span>
+<span class="font-numeric-metric-md text-numeric-metric-md text-on-surface">₹450.00</span>
+</div>
+<div class="w-7 h-7 rounded-full bg-primary/20 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-base">check</span>
+</div>
+</div>
+<!-- Live Optical Shutter Status Pin -->
+<div class="absolute top-4 right-4 flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container-lowest/70 backdrop-blur-md">
+<span class="w-1.5 h-1.5 rounded-full bg-error animate-ping"></span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">OCR 60FPS</span>
+</div>
+</div>
+</div>
+<!-- Auto-Extracted Summary Card (Docked Bottom Lens Interface) -->
+<div class="w-full px-margin mt-space-md pb-space-lg flex flex-col gap-space-md">
+<!-- Analysis Results Card -->
+<div class="w-full rounded-xl p-space-md bg-surface-container-high/90 backdrop-blur-xl shadow-xl flex flex-col gap-space-sm relative overflow-hidden">
+<!-- Decorative Ambient Teal Light Wash -->
+<div class="absolute -right-10 -top-10 w-32 h-32 rounded-full bg-primary/10 blur-2xl pointer-events-none"></div>
+<!-- AI Status Bar -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-primary">
+<span class="material-symbols-outlined text-base">auto_awesome</span>
+<span class="font-title-md text-title-md text-on-surface font-semibold">Receipt Analyzed</span>
+</div>
+<div class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/15 text-primary">
+<span class="material-symbols-outlined text-xs" style="font-variation-settings: 'FILL' 1;">verified</span>
+<span class="font-label-sm text-label-sm font-semibold">High Confidence (98.6%)</span>
+</div>
+</div>
+<!-- Entity Details Row -->
+<div class="flex items-center justify-between pt-1">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-11 h-11 rounded-lg bg-surface-container-lowest flex items-center justify-center text-primary flex-shrink-0">
+<span class="material-symbols-outlined text-2xl">local_cafe</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1">
+<span class="font-title-md text-title-md text-on-surface truncate font-semibold">Starbucks Coffee India</span>
+<span class="material-symbols-outlined text-sm text-primary flex-shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-lowest text-on-surface-variant font-label-sm text-label-sm">Food &amp; Beverages</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-mono">14 Oct, 2024</span>
+</div>
+</div>
+</div>
+<!-- Detected Metric Value -->
+<div class="flex flex-col items-end flex-shrink-0">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Total</span>
+<span class="font-numeric-metric-lg text-numeric-metric-lg text-primary tracking-tight">₹450.00</span>
+</div>
+</div>
+</div>
+<!-- Action Bar Buttons -->
+<div class="w-full flex items-center gap-space-sm">
+<!-- Retake Button -->
+<button class="flex-1 py-3 px-space-md rounded-xl bg-surface-container-high/80 hover:bg-surface-container-highest text-on-surface font-title-md text-title-md flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-md" id="retake-btn" type="button">
+<span class="material-symbols-outlined text-lg">refresh</span>
+<span>Retake</span>
+</button>
+<!-- Primary Auto-Fill Action -->
+<button class="flex-[2] py-3 px-space-md rounded-xl bg-primary hover:bg-primary-container text-on-primary font-title-md text-title-md font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-lg shadow-primary/20" id="confirm-btn" type="button">
+<span>Confirm &amp; Auto-Fill</span>
+<span class="material-symbols-outlined text-xl">arrow_forward</span>
+</button>
+</div>
+</div>
+</div>
+<script>
+  (function() {
+    const flashBtn = document.getElementById('flash-toggle-btn');
+    let isFlashActive = true;
+    if (flashBtn) {
+      flashBtn.addEventListener('click', function() {
+        isFlashActive = !isFlashActive;
+        const icon = flashBtn.querySelector('span');
+        if (icon) {
+          icon.textContent = isFlashActive ? 'flash_on' : 'flash_off';
+          flashBtn.classList.toggle('text-primary', isFlashActive);
+          flashBtn.classList.toggle('text-on-surface-variant', !isFlashActive);
+        }
+      });
+    }
+
+    const retakeBtn = document.getElementById('retake-btn');
+    if (retakeBtn) {
+      retakeBtn.addEventListener('click', function() {
+        const ocrBoxes = document.querySelectorAll('.animate-pulse');
+        ocrBoxes.forEach(function(el) {
+          el.classList.add('opacity-0');
+        });
+        setTimeout(function() {
+          ocrBoxes.forEach(function(el) {
+            el.classList.remove('opacity-0');
+          });
+        }, 500);
+      });
+    }
+  })();
+</script></main></body></html>

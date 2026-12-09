@@ -8,4 +8,7 @@ enum PaymentType {
 
   @HiveField(1)
   cash,
+
+  @HiveField(2)
+  card,
 }

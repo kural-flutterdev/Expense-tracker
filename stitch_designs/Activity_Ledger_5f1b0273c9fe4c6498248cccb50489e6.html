@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><title>Expense Trace</title><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "surface-bright": "#393939", "on-primary-fixed": "#00201c", "surface-tint": "#4fdbc8", "secondary-fixed": "#62fae3", "on-primary-fixed-variant": "#005048", "on-tertiary-fixed": "#400010", "primary-fixed-dim": "#4fdbc8", "surface-container-low": "#1c1b1b", "tertiary-fixed": "#ffdadc", "error-container": "#93000a", "background": "#131313", "inverse-on-surface": "#313030", "on-tertiary": "#67001f", "on-primary": "#003731", "outline": "#859490", "inverse-surface": "#e5e2e1", "error": "#ffb4ab", "primary": "#4fdbc8", "primary-fixed": "#71f8e4", "primary-container": "#14b8a6", "on-error-container": "#ffdad6", "surface-container": "#201f1f", "surface-dim": "#131313", "on-background": "#e5e2e1", "tertiary-fixed-dim": "#ffb2b9", "secondary-fixed-dim": "#3cddc7", "outline-variant": "#3c4947", "on-surface-variant": "#bbcac6", "on-tertiary-container": "#770827", "on-surface": "#e5e2e1", "inverse-primary": "#006b5f", "surface": "#131313", "on-primary-container": "#00423b", "on-secondary-container": "#004d44", "tertiary": "#ffb2b9", "secondary-container": "#03c6b2", "on-secondary": "#003731", "on-tertiary-fixed-variant": "#891933", "on-error": "#690005", "surface-container-lowest": "#0e0e0e", "on-secondary-fixed": "#00201c", "surface-container-high": "#2a2a2a", "tertiary-container": "#ff7a8c", "surface-container-highest": "#353534", "surface-variant": "#353534", "secondary": "#44e2cd", "on-secondary-fixed-variant": "#005047" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-lg": "1.5rem", "space-sm": "0.5rem", "margin-sm": "1rem", "margin-lg": "2rem", "space-md": "1rem", "margin": "1.25rem", "space-xl": "2rem", "gutter": "1rem", "space-xs": "0.25rem" }, "fontFamily": { "numeric-metric-lg": ["Outfit"], "body-sm": ["Inter"], "label-md": ["Inter"], "body-lg": ["Inter"], "display-lg": ["Outfit"], "headline-md": ["Outfit"], "display-lg-mobile": ["Outfit"], "numeric-metric-md": ["Outfit"], "headline-sm": ["Outfit"], "title-md": ["Inter"], "headline-lg": ["Outfit"], "body-md": ["Inter"], "label-sm": ["Inter"] }, "fontSize": { "numeric-metric-lg": ["36px", { "lineHeight": "42px", "letterSpacing": "-0.03em", "fontWeight": "700" }], "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }], "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "600" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "display-lg": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.03em", "fontWeight": "700" }], "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.025em", "fontWeight": "700" }], "numeric-metric-md": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "title-md": ["16px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "label-sm": ["10px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "600" }] } } } }</script><style>@layer base{html,body{width:100%;margin:0;padding:0;background-color:#131313;color:#e5e2e1;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-on-surface antialiased min-h-screen flex flex-col"><header class="fixed top-0 w-full z-50 pt-safe bg-surface/80 backdrop-blur-xl"><div class="h-16 px-gutter flex items-center justify-between"><div class="flex items-center gap-space-sm"><img alt="Expense Trace Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrAUy8rBjxmDZA83X4UcvsorlSeZTbuXSuANH31c7jf3DGb3Ub6w9_M_QHEdHapkMgXtD2cKU6Tov5WlB02o3RFhNsCNydJGRW2wZUnd-c0OrnB1RxMn-NjujvzITkClRip_OZAnS5Pw5wB_VFIBcM9OXVKjk3zPFkcnKx_wPFxQtlBQqKTf2_WIsxTiTM9VuYeXRaV114LmXk6PwZGiV8gRor-Ob6dNlMbEnwAY2w"/><span class="font-headline-sm text-headline-sm text-on-surface tracking-tight">Activity Ledger</span></div><div class="flex items-center gap-space-xs"><button aria-label="Notifications" class="w-11 h-11 flex items-center justify-center rounded-full text-on-surface-variant hover:text-primary transition-colors"><span class="material-symbols-outlined text-2xl">notifications</span></button><div class="w-11 h-11 flex items-center justify-center"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-outline-variant/40" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB5DCyxD9kNc4vY6pDX19VwGURi9wbeOUCr4Tw7n5mvrVGXfha82l-ZKarN_ThNfRaLAYDm77wIZrfVS0bBS_mBgJvetCC5nSGp-uWlaiRyp-OaiqWHR-5hCHcWIZlb9AK4MKe44nvDR9KCxMkueMkGxLxLHVPWlBC_Db5BLntVJPyvs6UeuGLFBojz7NNuFG79Vy5h-qVKFLuOVs5Ihlbx8csr9b6mO190g6cy_A"/></div></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 pb-28 bg-surface"><div class="flex flex-col w-full px-margin pb-space-lg select-none">
+<!-- Atmospheric Teal Glow behind screen header -->
+<div class="relative w-full">
+<div class="absolute -top-10 left-1/2 -translate-x-1/2 w-72 h-36 bg-primary/10 rounded-full blur-3xl pointer-events-none"></div>
+</div>
+<!-- Search & Filter Hub -->
+<section class="flex flex-col gap-space-sm pt-space-xs mb-space-md relative z-10">
+<div class="flex items-center justify-between">
+<div>
+<span class="font-label-sm text-label-sm text-primary uppercase tracking-widest">Archive</span>
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Activity Ledger</h1>
+</div>
+<button aria-label="Export Transactions" class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-primary active:scale-95 transition-all" id="exportLedgerBtn">
+<span class="material-symbols-outlined text-xl">file_download</span>
+</button>
+</div>
+<!-- Quick Search Bar -->
+<div class="relative flex items-center w-full mt-space-xs">
+<div class="absolute left-3.5 flex items-center pointer-events-none text-outline">
+<span class="material-symbols-outlined text-xl">search</span>
+</div>
+<input class="w-full h-12 pl-11 pr-10 bg-surface-container-low rounded-xl font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container-high transition-colors" id="ledgerSearchInput" placeholder="Search merchants, categories, or amounts..." type="text"/>
+<button aria-label="Clear search" class="hidden absolute right-3 w-6 h-6 rounded-full bg-surface-container-highest text-on-surface-variant flex items-center justify-center hover:text-on-surface" id="clearSearchBtn">
+<span class="material-symbols-outlined text-xs">close</span>
+</button>
+</div>
+<!-- Horizontal Pill Filter Rail -->
+<div class="flex items-center gap-space-xs overflow-x-auto no-scrollbar py-space-xs -mx-margin px-margin">
+<!-- "All" Active Filter -->
+<button class="filter-chip flex items-center px-4 py-2 rounded-full bg-primary text-on-primary font-label-md text-label-md shadow-[0_0_14px_rgba(79,219,200,0.3)] transition-transform active:scale-95 flex-shrink-0" data-filter="all">
+        All
+      </button>
+<!-- "Weekly" Filter -->
+<button class="filter-chip flex items-center px-4 py-2 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all active:scale-95 flex-shrink-0" data-filter="weekly">
+        Weekly
+      </button>
+<!-- "Monthly" Filter -->
+<button class="filter-chip flex items-center px-4 py-2 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all active:scale-95 flex-shrink-0" data-filter="monthly">
+        Monthly
+      </button>
+<!-- "Custom Range" -->
+<button class="filter-chip flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all active:scale-95 flex-shrink-0" data-filter="custom">
+<span class="material-symbols-outlined text-sm">calendar_month</span>
+<span>Custom Range</span>
+</button>
+<!-- Segmented Type Filter Button with active indicator badge -->
+<button class="relative flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-container-high text-on-surface font-label-md text-label-md transition-all active:scale-95 flex-shrink-0" id="typeFilterToggle">
+<span class="material-symbols-outlined text-sm text-primary">tune</span>
+<span id="filterLabel">Expenses Only</span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+</button>
+</div>
+</section>
+<!-- Monthly Aggregate Summary Strip -->
+<section class="mb-space-md">
+<div class="relative overflow-hidden w-full rounded-xl bg-surface-container-low p-space-md flex items-center justify-between shadow-sm">
+<div class="absolute -right-6 -bottom-6 w-24 h-24 bg-primary/10 rounded-full blur-2xl pointer-events-none"></div>
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-9 h-9 rounded-lg bg-surface-container-highest flex items-center justify-center flex-shrink-0 text-primary">
+<span class="material-symbols-outlined text-lg">stacked_bar_chart</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider truncate">October Aggregated</span>
+<div class="flex items-baseline gap-1.5">
+<span class="font-headline-sm text-headline-sm text-tertiary">₹32,400</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">spent</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col items-end flex-shrink-0 pl-2">
+<span class="font-label-md text-label-md text-on-surface px-2.5 py-1 rounded-full bg-surface-container-highest">48 Txns</span>
+<span class="font-label-sm text-label-sm text-primary mt-1 flex items-center gap-0.5">
+<span class="material-symbols-outlined text-xs">south_east</span> -12% vs Sep
+        </span>
+</div>
+</div>
+</section>
+<!-- Chronologically Grouped List -->
+<div class="flex flex-col gap-space-md w-full">
+<!-- Group: TODAY -->
+<section class="flex flex-col gap-space-xs">
+<div class="flex items-center justify-between px-space-xs py-1">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgba(79,219,200,0.6)]"></span>
+<h2 class="font-label-md text-label-md text-on-surface uppercase tracking-wider">Today • 14 Oct 2024</h2>
+</div>
+<span class="font-title-md text-title-md text-tertiary">-₹790.00</span>
+</div>
+<!-- Item 1: Swipeable Card with Red Trash reveal underlay -->
+<div class="swipe-container relative overflow-hidden rounded-xl bg-surface-container-lowest group">
+<!-- Delete Action Background (Underlay) -->
+<div class="absolute inset-0 bg-error-container flex items-center justify-end px-5 rounded-xl">
+<button aria-label="Delete Starbucks item" class="flex flex-col items-center justify-center text-on-error-container hover:scale-110 active:scale-90 transition-transform">
+<span class="material-symbols-outlined text-2xl">delete_sweep</span>
+<span class="font-label-sm text-label-sm mt-0.5">Delete</span>
+</button>
+</div>
+<!-- Foreground Card with initial gentle slide reveal hint -->
+<div class="swipe-card relative z-10 w-full p-space-md bg-surface-container rounded-xl flex items-center justify-between transition-transform duration-300 -translate-x-12 cursor-pointer active:bg-surface-container-high" style="touch-action: pan-y;">
+<div class="flex items-center gap-space-sm min-w-0">
+<!-- Amber Coffee Badge -->
+<div class="w-11 h-11 rounded-full bg-surface-container-highest flex items-center justify-center flex-shrink-0 text-amber-400">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">local_cafe</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-title-md text-title-md text-on-surface truncate">Starbucks Coffee</span>
+</div>
+<div class="flex items-center gap-1.5 mt-0.5">
+<span class="font-body-sm text-body-sm text-on-surface-variant">04:30 PM • #work</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded bg-surface-container-highest text-outline tracking-wider">UPI</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col items-end flex-shrink-0 ml-2">
+<span class="font-headline-sm text-headline-sm text-tertiary">-₹450.00</span>
+<span class="font-label-sm text-label-sm text-outline flex items-center gap-0.5 mt-0.5">
+<span class="material-symbols-outlined text-xs">receipt</span> Split
+            </span>
+</div>
+</div>
+</div>
+<!-- Item 2: Mumbai Metro -->
+<div class="w-full p-space-md bg-surface-container rounded-xl flex items-center justify-between hover:bg-surface-container-high transition-colors cursor-pointer active:scale-[0.99]">
+<div class="flex items-center gap-space-sm min-w-0">
+<!-- Purple Metro Train Badge -->
+<div class="w-11 h-11 rounded-full bg-surface-container-highest flex items-center justify-center flex-shrink-0 text-purple-400">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">subway</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-title-md text-title-md text-on-surface truncate">Mumbai Metro Line 3</span>
+<div class="flex items-center gap-1.5 mt-0.5">
+<span class="font-body-sm text-body-sm text-on-surface-variant">09:15 AM • Commute</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded bg-surface-container-highest text-outline tracking-wider">CASH</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col items-end flex-shrink-0 ml-2">
+<span class="font-headline-sm text-headline-sm text-tertiary">-₹340.00</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant/70 mt-0.5">Aqua Line</span>
+</div>
+</div>
+</section>
+<!-- Group: YESTERDAY -->
+<section class="flex flex-col gap-space-xs">
+<div class="flex items-center justify-between px-space-xs py-1">
+<h2 class="font-label-md text-label-md text-outline uppercase tracking-wider">Yesterday • 13 Oct 2024</h2>
+<span class="font-title-md text-title-md text-primary">+₹84,420.00</span>
+</div>
+<!-- Item 3: TechCorp Income -->
+<div class="w-full p-space-md bg-surface-container rounded-xl flex items-center justify-between hover:bg-surface-container-high transition-colors cursor-pointer active:scale-[0.99] relative overflow-hidden">
+<div class="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
+<div class="flex items-center gap-space-sm min-w-0 pl-1">
+<!-- Emerald Green Bank Badge -->
+<div class="w-11 h-11 rounded-full bg-surface-container-highest flex items-center justify-center flex-shrink-0 text-primary">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">account_balance</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-title-md text-title-md text-on-surface truncate">TechCorp Consulting</span>
+<span class="material-symbols-outlined text-sm text-primary">verified</span>
+</div>
+<div class="flex items-center gap-1.5 mt-0.5">
+<span class="font-body-sm text-body-sm text-on-surface-variant">02:00 PM • Invoice #892</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded bg-surface-container-highest text-primary tracking-wider">NEFT</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col items-end flex-shrink-0 ml-2">
+<span class="font-headline-sm text-headline-sm text-primary">+₹85,000.00</span>
+<span class="font-label-sm text-label-sm text-primary/70 mt-0.5">Retainer Fee</span>
+</div>
+</div>
+<!-- Item 4: Swiggy Gourmet -->
+<div class="w-full p-space-md bg-surface-container rounded-xl flex items-center justify-between hover:bg-surface-container-high transition-colors cursor-pointer active:scale-[0.99]">
+<div class="flex items-center gap-space-sm min-w-0">
+<!-- Rose Red Cart Badge -->
+<div class="w-11 h-11 rounded-full bg-surface-container-highest flex items-center justify-center flex-shrink-0 text-tertiary">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">lunch_dining</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-title-md text-title-md text-on-surface truncate">Swiggy Gourmet Dinner</span>
+<div class="flex items-center gap-1.5 mt-0.5">
+<span class="font-body-sm text-body-sm text-on-surface-variant">08:45 PM • Dining</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded bg-surface-container-highest text-outline tracking-wider">UPI</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col items-end flex-shrink-0 ml-2">
+<span class="font-headline-sm text-headline-sm text-tertiary">-₹580.00</span>
+<span class="font-label-sm text-label-sm text-outline mt-0.5">Order #9921</span>
+</div>
+</div>
+</section>
+<!-- Group: 11 OCT 2024 -->
+<section class="flex flex-col gap-space-xs">
+<div class="flex items-center justify-between px-space-xs py-1">
+<h2 class="font-label-md text-label-md text-outline uppercase tracking-wider">11 Oct 2024</h2>
+<span class="font-title-md text-title-md text-tertiary">-₹2,140.00</span>
+</div>
+<!-- Item 5: AWS Cloud -->
+<div class="w-full p-space-md bg-surface-container rounded-xl flex items-center justify-between hover:bg-surface-container-high transition-colors cursor-pointer active:scale-[0.99]">
+<div class="flex items-center gap-space-sm min-w-0">
+<!-- Teal Cloud Badge -->
+<div class="w-11 h-11 rounded-full bg-surface-container-highest flex items-center justify-center flex-shrink-0 text-secondary">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">cloud_sync</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-title-md text-title-md text-on-surface truncate">AWS Infrastructure</span>
+<div class="flex items-center gap-1.5 mt-0.5">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Monthly Subscription</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded bg-surface-container-highest text-outline tracking-wider">CARD</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col items-end flex-shrink-0 ml-2">
+<span class="font-headline-sm text-headline-sm text-tertiary">-₹2,140.00</span>
+<span class="font-label-sm text-label-sm text-outline mt-0.5">Auto-debit</span>
+</div>
+</div>
+</section>
+<!-- Visual Delight: Playful End-of-List Card with Micro Illustration -->
+<div class="w-full mt-space-sm p-space-md rounded-2xl bg-surface-container-low flex flex-col items-center text-center relative overflow-hidden">
+<div class="w-12 h-12 rounded-full bg-surface-container-highest flex items-center justify-center text-primary mb-2 shadow-[0_0_20px_rgba(79,219,200,0.15)]">
+<span class="material-symbols-outlined text-2xl animate-bounce">done_all</span>
+</div>
+<h3 class="font-title-md text-title-md text-on-surface">Ledger is up to date</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant max-w-[260px] mt-1">All accounts synced cleanly via RBI account aggregator 3 mins ago.</p>
+<!-- Visual Placeholder Badge for Bank Reconciliation Record -->
+<div class="flex items-center gap-2 mt-space-sm px-3 py-1.5 rounded-full bg-surface-container-highest">
+<img class="w-4 h-4 rounded-full object-cover" data-alt="Close up cinematic photograph of a frosted glass titanium debit card resting on a dark obsidian polished stone table with teal light glow reflections." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCQXcqUY8-YvZY__yiVZ-fjM1hJeKLQnKZ7FklRR596d1YB5SRLxkdSaZzjN-zTCurHZrzlIkKjpS2gJ1dWUddu6Xg9LqzMDT_Fo5W5zOYVh838_N2OD26g4d01-qn_oqR0746zMuV-A92gW-w_DO-iImHXDk1eHIel81ENKJUDP-PT90alKHVuVfjGsazk1cDXxtKUgoJin2fLDFW0J-IL6c2Ym7CfkS_lJpYk-w"/>
+<span class="font-label-sm text-label-sm text-primary tracking-wide">Sync Hash #82A9-411</span>
+</div>
+</div>
+</div>
+</div>
+<script>
+  // Filter Chip Interactions
+  const filterChips = document.querySelectorAll('.filter-chip');
+  filterChips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      filterChips.forEach(c => {
+        c.classList.remove('bg-primary', 'text-on-primary', 'shadow-[0_0_14px_rgba(79,219,200,0.3)]');
+        c.classList.add('bg-surface-container-low', 'text-on-surface-variant');
+      });
+      chip.classList.remove('bg-surface-container-low', 'text-on-surface-variant');
+      chip.classList.add('bg-primary', 'text-on-primary', 'shadow-[0_0_14px_rgba(79,219,200,0.3)]');
+    });
+  });
+
+  // Dynamic Type Filter Toggle
+  const typeFilterToggle = document.getElementById('typeFilterToggle');
+  const filterLabel = document.getElementById('filterLabel');
+  const states = ['Expenses Only', 'Income Only', 'All Flows'];
+  let currentStateIndex = 0;
+  
+  if (typeFilterToggle) {
+    typeFilterToggle.addEventListener('click', () => {
+      currentStateIndex = (currentStateIndex + 1) % states.length;
+      filterLabel.textContent = states[currentStateIndex];
+      typeFilterToggle.classList.add('scale-95');
+      setTimeout(() => typeFilterToggle.classList.remove('scale-95'), 120);
+    });
+  }
+
+  // Search input live indicator
+  const searchInput = document.getElementById('ledgerSearchInput');
+  const clearBtn = document.getElementById('clearSearchBtn');
+
+  if (searchInput && clearBtn) {
+    searchInput.addEventListener('input', (e) => {
+      if (e.target.value.trim().length > 0) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+    });
+
+    clearBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      clearBtn.classList.add('hidden');
+      searchInput.focus();
+    });
+  }
+
+  // Swipeable Hint Reset/Toggle on Click
+  const swipeCard = document.querySelector('.swipe-card');
+  if (swipeCard) {
+    swipeCard.addEventListener('click', (e) => {
+      if (swipeCard.classList.contains('-translate-x-12')) {
+        swipeCard.classList.remove('-translate-x-12');
+        swipeCard.classList.add('translate-x-0');
+      } else {
+        swipeCard.classList.remove('translate-x-0');
+        swipeCard.classList.add('-translate-x-12');
+      }
+    });
+  }
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe pointer-events-none" data-active-classes="text-primary"><div class="px-gutter pb-space-sm flex justify-center w-full"><div class="pointer-events-auto w-full max-w-sm h-16 bg-surface-container-lowest/80 backdrop-blur-xl rounded-full px-space-sm flex items-center justify-around shadow-[0_8px_32px_rgba(0,0,0,0.6)] ring-1 ring-outline-variant/30"><a class="flex flex-col items-center justify-center w-12 h-12 text-on-surface-variant transition-colors hover:text-on-surface" data-path="home-dashboard" href="#"><span class="material-symbols-outlined text-2xl">grid_view</span><span class="font-label-sm text-label-sm mt-0.5">Home</span></a><a class="flex flex-col items-center justify-center w-12 h-12 text-on-surface-variant transition-colors hover:text-on-surface" data-path="spending-analytics" href="#"><span class="material-symbols-outlined text-2xl">analytics</span><span class="font-label-sm text-label-sm mt-0.5">Stats</span></a><div class="relative flex items-center justify-center -top-3"><a class="w-14 h-14 rounded-full bg-gradient-to-tr from-primary-container to-secondary flex items-center justify-center text-on-primary shadow-[0_0_24px_-2px_rgba(79,219,200,0.45)] hover:scale-105 active:scale-95 transition-transform" data-path="add-transaction" href="#"><span class="material-symbols-outlined text-3xl font-bold">add</span></a></div><a aria-current="page" class="flex flex-col items-center justify-center w-12 h-12 transition-colors text-primary" data-path="activity-ledger" href="#"><span class="material-symbols-outlined text-2xl">receipt_long</span><span class="font-label-sm text-label-sm mt-0.5">Activity</span></a><a class="flex flex-col items-center justify-center w-12 h-12 text-on-surface-variant transition-colors hover:text-on-surface" data-path="financial-profile" href="#"><span class="material-symbols-outlined text-2xl">person</span><span class="font-label-sm text-label-sm mt-0.5">Profile</span></a></div></div></nav></body></html>

@@ -1,107 +1,192 @@
 import 'dart:ui';
-import 'package:expense_trace/view/add_transaction_screen.dart';
-import 'package:expense_trace/view/expense_screen.dart';
-import 'package:expense_trace/view/home_screen.dart';
-import 'package:expense_trace/view/stats_screen.dart';
-import 'package:expense_trace/view/profile_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../utilities/app_colors.dart';
+import 'home_screen.dart';
+import 'stats_screen.dart';
+import 'expense_screen.dart';
+import 'profile_screen.dart';
+import 'add_transaction_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
-  const MainNavigationScreen({super.key});
+  final int initialIndex;
+  const MainNavigationScreen({super.key, this.initialIndex = 0});
 
   @override
-  State<MainNavigationScreen> createState() => _MainNavigationScreenState();
+  MainNavigationScreenState createState() => MainNavigationScreenState();
 }
 
-class _MainNavigationScreenState extends State<MainNavigationScreen> {
-  int _selectedIndex = 0;
+class MainNavigationScreenState extends State<MainNavigationScreen> {
+  late int _selectedIndex;
 
-  final List<Widget> _pages = [
-    const HomeScreen(),
-    const StatsScreen(),
-    const ExpenseScreen(),
-    const ProfileScreen(),
+  final List<Widget> _pages = const [
+    HomeScreen(),
+    StatsScreen(),
+    ExpenseScreen(),
+    ProfileScreen(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedIndex = widget.initialIndex;
+  }
+
+  void navigateToTab(int index) {
+    if (index >= 0 && index < _pages.length) {
+      setState(() => _selectedIndex = index);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColor.background,
       extendBody: true,
       body: IndexedStack(
         index: _selectedIndex,
         children: _pages,
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-                builder: (context) => const AddTransactionScreen()),
-          );
-        },
-        elevation: 4,
-        child: const Icon(Icons.add_rounded, size: 32),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: _buildDockedNavBar(context),
+      bottomNavigationBar: _buildStitchFloatingNavBar(),
     );
   }
 
-  Widget _buildDockedNavBar(BuildContext context) {
-    final theme = Theme.of(context);
+  Widget _buildStitchFloatingNavBar() {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.only(left: 20, right: 20, bottom: 12),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+            child: Container(
+              height: 64,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: AppColor.surfaceContainerLowest.withValues(alpha: 0.85),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: AppColor.outlineVariant.withValues(alpha: 0.35),
+                  width: 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.6),
+                    blurRadius: 32,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  // Tab 0: Home
+                  _buildNavButton(
+                    index: 0,
+                    icon: Icons.grid_view_rounded,
+                    label: 'Home',
+                  ),
+                  // Tab 1: Stats
+                  _buildNavButton(
+                    index: 1,
+                    icon: Icons.analytics_rounded,
+                    label: 'Stats',
+                  ),
 
-    return ClipRRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: BottomAppBar(
-          shape: const CircularNotchedRectangle(),
-          notchMargin: 10,
-          color: theme.colorScheme.surface.withValues(alpha: 0.8),
-          elevation: 0,
-          height: 70,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildNavItem(0, Icons.grid_view_rounded, "Home"),
-              _buildNavItem(1, Icons.analytics_rounded, "Stats"),
-              const SizedBox(width: 40), // Space for centered FAB
-              _buildNavItem(2, Icons.receipt_long_rounded, "Activity"),
-              _buildNavItem(3, Icons.person_rounded, "Profile"),
-            ],
+                  // Center Floating Action Button (Stitch Gradient Glow Pill)
+                  Transform.translate(
+                    offset: const Offset(0, -6),
+                    child: GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const AddTransactionScreen(),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const LinearGradient(
+                            colors: [AppColor.primaryContainer, AppColor.secondary],
+                            begin: Alignment.bottomLeft,
+                            end: Alignment.topRight,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColor.primary.withValues(alpha: 0.45),
+                              blurRadius: 18,
+                              spreadRadius: 2,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: const Center(
+                          child: Icon(
+                            Icons.add_rounded,
+                            color: AppColor.onPrimary,
+                            size: 32,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Tab 2: Activity
+                  _buildNavButton(
+                    index: 2,
+                    icon: Icons.receipt_long_rounded,
+                    label: 'Activity',
+                  ),
+                  // Tab 3: Profile
+                  _buildNavButton(
+                    index: 3,
+                    icon: Icons.person_rounded,
+                    label: 'Profile',
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildNavItem(int index, IconData icon, String label) {
-    final theme = Theme.of(context);
+  Widget _buildNavButton({
+    required int index,
+    required IconData icon,
+    required String label,
+  }) {
     final isSelected = _selectedIndex == index;
 
     return InkWell(
       onTap: () => setState(() => _selectedIndex = index),
-      customBorder: const CircleBorder(),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            color: isSelected
-                ? theme.colorScheme.primary
-                : theme.colorScheme.onSurface.withValues(alpha: 0.4),
-            size: 24,
-          ),
-          const SizedBox(height: 4),
-          if (isSelected)
-            Container(
-              width: 4,
-              height: 4,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                shape: BoxShape.circle,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              color: isSelected ? AppColor.primary : AppColor.onSurfaceVariant,
+              size: 22,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 10,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected ? AppColor.primary : AppColor.onSurfaceVariant,
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }

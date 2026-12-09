@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:animated_flip_counter/animated_flip_counter.dart';
 import 'package:intl/intl.dart'; // For currency formatting
+import '../utilities/currency_formatter.dart';
 
 class TransactionFlipper extends StatefulWidget {
   const TransactionFlipper({super.key});
@@ -29,7 +30,7 @@ class _TransactionFlipperState extends State<TransactionFlipper> {
       builder: (context, snapshot) {
         final value = snapshot.data ?? 0.0;
         final currencyFormatter = NumberFormat.currency(
-          symbol: '₹', // Change symbol based on currency
+          symbol: CurrencyFormatter.symbol,
           decimalDigits: 2,
         );
 

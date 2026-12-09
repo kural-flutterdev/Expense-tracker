@@ -1,0 +1,172 @@
+<!DOCTYPE html><html class="dark" lang="en"><svg class="inline-defs-container" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden"></svg><head><meta charset="utf-8"><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"><meta content="mobile_blank" name="shell-type"><title>Expense Trace</title><link href="https://fonts.googleapis.com" rel="preconnect"><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "surface-bright": "#393939", "on-primary-fixed": "#00201c", "surface-tint": "#4fdbc8", "secondary-fixed": "#62fae3", "on-primary-fixed-variant": "#005048", "on-tertiary-fixed": "#400010", "primary-fixed-dim": "#4fdbc8", "surface-container-low": "#1c1b1b", "tertiary-fixed": "#ffdadc", "error-container": "#93000a", "background": "#131313", "inverse-on-surface": "#313030", "on-tertiary": "#67001f", "on-primary": "#003731", "outline": "#859490", "inverse-surface": "#e5e2e1", "error": "#ffb4ab", "primary": "#4fdbc8", "primary-fixed": "#71f8e4", "primary-container": "#14b8a6", "on-error-container": "#ffdad6", "surface-container": "#201f1f", "surface-dim": "#131313", "on-background": "#e5e2e1", "tertiary-fixed-dim": "#ffb2b9", "secondary-fixed-dim": "#3cddc7", "outline-variant": "#3c4947", "on-surface-variant": "#bbcac6", "on-tertiary-container": "#770827", "on-surface": "#e5e2e1", "inverse-primary": "#006b5f", "surface": "#131313", "on-primary-container": "#00423b", "on-secondary-container": "#004d44", "tertiary": "#ffb2b9", "secondary-container": "#03c6b2", "on-secondary": "#003731", "on-tertiary-fixed-variant": "#891933", "on-error": "#690005", "surface-container-lowest": "#0e0e0e", "on-secondary-fixed": "#00201c", "surface-container-high": "#2a2a2a", "tertiary-container": "#ff7a8c", "surface-container-highest": "#353534", "surface-variant": "#353534", "secondary": "#44e2cd", "on-secondary-fixed-variant": "#005047" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-lg": "1.5rem", "space-sm": "0.5rem", "margin-sm": "1rem", "margin-lg": "2rem", "space-md": "1rem", "margin": "1.25rem", "space-xl": "2rem", "gutter": "1rem", "space-xs": "0.25rem" }, "fontFamily": { "numeric-metric-lg": ["Outfit"], "body-sm": ["Inter"], "label-md": ["Inter"], "body-lg": ["Inter"], "display-lg": ["Outfit"], "headline-md": ["Outfit"], "display-lg-mobile": ["Outfit"], "numeric-metric-md": ["Outfit"], "headline-sm": ["Outfit"], "title-md": ["Inter"], "headline-lg": ["Outfit"], "body-md": ["Inter"], "label-sm": ["Inter"] }, "fontSize": { "numeric-metric-lg": ["36px", { "lineHeight": "42px", "letterSpacing": "-0.03em", "fontWeight": "700" }], "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }], "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "600" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "display-lg": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.03em", "fontWeight": "700" }], "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.025em", "fontWeight": "700" }], "numeric-metric-md": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "title-md": ["16px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "label-sm": ["10px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "600" }] } } } }</script><style>@layer base{html,body{width:100%;margin:0;padding:0;background-color:#131313;color:#e5e2e1;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-on-surface antialiased min-h-screen flex flex-col pt-safe pb-safe"><main class="flex-1 flex flex-col relative w-full bg-surface"><div class="flex flex-col w-full relative min-h-full items-center justify-between px-margin py-space-xl overflow-hidden select-none">
+<!-- Dynamic Ambient Glow & Deep Canvas Mesh -->
+<div class="absolute inset-0 pointer-events-none overflow-hidden z-0">
+<div class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-primary-container/20 blur-[90px] animate-pulse"></div>
+<div class="absolute top-1/4 left-1/4 w-56 h-56 rounded-full bg-secondary-container/15 blur-[70px] animate-[ping_7s_cubic-bezier(0,0,0.2,1)_infinite]"></div>
+<div class="absolute bottom-1/4 right-1/4 w-64 h-64 rounded-full bg-primary/10 blur-[80px]"></div>
+<!-- Micro-Grid Precision Tech Pattern -->
+<svg class="absolute inset-0 w-full h-full opacity-10" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<pattern height="32" id="quantum-grid" patternUnits="userSpaceOnUse" width="32">
+<circle cx="16" cy="16" fill="#4fdbc8" r="0.75"></circle>
+<path d="M 32 0 L 0 0 0 32" fill="none" opacity="0.3" stroke="#4fdbc8" stroke-width="0.35"></path>
+</pattern>
+<radialGradient cx="50%" cy="45%" id="grid-mask" r="60%">
+<stop offset="0%" stop-color="#fff" stop-opacity="0.9"></stop>
+<stop offset="65%" stop-color="#fff" stop-opacity="0.2"></stop>
+<stop offset="100%" stop-color="#000" stop-opacity="0"></stop>
+</radialGradient>
+<mask id="radial-mask">
+<rect fill="url(#grid-mask)" height="100%" width="100%"></rect>
+</mask>
+</defs>
+<rect fill="url(#quantum-grid)" height="100%" mask="url(#radial-mask)" width="100%"></rect>
+</svg>
+</div>
+<!-- Top Security Metric Ticker Badge -->
+<div class="relative z-10 w-full flex justify-center pt-space-sm opacity-0 animate-[fade-in_1s_cubic-bezier(0.16,1,0.3,1)_0.2s_forwards]">
+<div class="flex items-center gap-space-xs px-3.5 py-1.5 rounded-full bg-surface-container-high/60 backdrop-blur-md shadow-lg shadow-black/40">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-ping"></span>
+<span class="w-1.5 h-1.5 -ml-2 rounded-full bg-primary"></span>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-widest pl-1">
+        AES-256 ENCRYPTED • HARDWARE KEY SECURE
+      </span>
+<span class="material-symbols-outlined text-primary text-[14px]" style="font-variation-settings: 'FILL' 1;">verified_user</span>
+</div>
+</div>
+<!-- Centerpiece: Multi-layer Orbital Ring & Brand Emblem -->
+<div class="relative z-10 flex flex-col items-center justify-center my-auto w-full max-w-sm">
+<div class="relative flex items-center justify-center w-52 h-52 mb-space-lg">
+<!-- Outermost Gyro Ring -->
+<div class="absolute inset-0 rounded-full border border-primary/20 animate-[spin_18s_linear_infinite]">
+<div class="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-primary shadow-[0_0_12px_#4fdbc8]"></div>
+<div class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-secondary shadow-[0_0_8px_#44e2cd]"></div>
+</div>
+<!-- Segmented Secondary Counter-Clockwise Ring -->
+<div class="absolute inset-3 rounded-full border border-dashed border-primary-container/30 animate-[spin_12s_linear_infinite_reverse]"></div>
+<!-- Pulsing Atmospheric Luminous Halo -->
+<div class="absolute inset-7 rounded-full bg-gradient-to-tr from-primary-container/25 via-surface-tint/15 to-transparent blur-md animate-pulse"></div>
+<!-- Elevated Titanium Glass Medallion Core -->
+<div class="relative z-10 w-28 h-28 rounded-3xl bg-surface-container-lowest/80 backdrop-blur-2xl flex items-center justify-center shadow-[0_0_40px_-5px_rgba(20,184,166,0.35)] transform transition-transform duration-700 hover:scale-105">
+<!-- Inner Specular Light Gradient Scrim -->
+<div class="absolute inset-0 rounded-3xl bg-gradient-to-b from-white/10 to-transparent pointer-events-none"></div>
+<!-- Custom Geometric Delta Emblem SVG -->
+<img src="https://lh3.googleusercontent.com/aida-public/AB6AXuAdWtQ_y9rVXy26SaQogJrP8gqIqULZWLTAspw0F6GSlWWeGUmsVWzBkoCVdcL_AXrG0f1MMtCsdUh4i8w2dwXg85vcT7fxr6_L1OOLLKB_ezTMPRn9OhDa8XRHixenOt9fFBtl5AAZXlrvLyTkn7Qybw85RPPdtUzE2cd_lZn7mGGt9JRgoX44xqKNXkm91MESzFuoZhZ7Hsn9N7hfB6L1T6W7SjtXH7vvpgtYjDZ8renoGyYr79E" alt="Expense Trace Logo" class="w-20 h-20 object-contain relative z-20 filter drop-shadow-[0_0_18px_rgba(20,184,166,0.85)] animate-pulse select-none pointer-events-none">
+</div>
+<!-- Orbital Flare Satellite -->
+<div class="absolute w-full h-full animate-[spin_6s_cubic-bezier(0.4,0,0.2,1)_infinite]">
+<div class="w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_14px_#71f8e4] translate-x-2 translate-y-3"></div>
+</div>
+</div>
+<!-- Identity & Modern Typography Stack -->
+<div class="text-center opacity-0 animate-[fade-in-up_0.8s_cubic-bezier(0.16,1,0.3,1)_0.4s_forwards] flex flex-col items-center z-20">
+  <style>
+    @keyframes brandShimmer {
+      0% { background-position: -200% center; }
+      100% { background-position: 200% center; }
+    }
+    @keyframes neonBreathe {
+      0%, 100% { filter: drop-shadow(0 0 12px rgba(79, 219, 200, 0.45)) drop-shadow(0 0 25px rgba(20, 184, 166, 0.25)); }
+      50% { filter: drop-shadow(0 0 22px rgba(113, 248, 228, 0.75)) drop-shadow(0 0 45px rgba(79, 219, 200, 0.45)); }
+    }
+    .animated-brand-text {
+      background: linear-gradient(110deg, #ffffff 15%, #4fdbc8 35%, #71f8e4 50%, #14b8a6 65%, #ffffff 85%);
+      background-size: 250% 100%;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: brandShimmer 5s linear infinite, neonBreathe 3.5s ease-in-out infinite;
+    }
+  </style>
+  <h1 class="font-display-lg-mobile text-[36px] leading-[44px] tracking-tight font-bold flex items-center justify-center gap-2 select-none">
+    <span class="animated-brand-text uppercase tracking-wider font-extrabold">EXPENSE TRACE</span>
+  </h1>
+  <div class="mt-2 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-surface-container-high/60 border border-primary/20 backdrop-blur-md shadow-[0_0_15px_rgba(79,219,200,0.15)]">
+    <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+    <span class="font-label-sm text-[10px] uppercase tracking-[0.2em] text-primary/90 font-semibold">QUANTUM FINANCIAL INTELLIGENCE</span>
+  </div>
+</div>
+<!-- Active Telemetry & Streaming Progress Engine -->
+<div class="w-full mt- space-xl px-space-md flex flex-col items-center opacity-0 animate-[fade-in-up_0.8s_cubic-bezier(0.16,1,0.3,1)_0.6s_forwards]">
+<!-- Sleek Glowing Progress Bar Track -->
+<div class="w-full h-1.5 bg-surface-container-highest/80 rounded-full overflow-hidden relative shadow-inner">
+<div class="h-full rounded-full bg-gradient-to-r from-primary-container via-primary to-secondary-fixed shadow-[0_0_16px_rgba(79,219,200,0.85)] w-0 transition-all duration-300 ease-out" id="splash-progress" style="width: 100%;"></div>
+</div>
+<!-- Live Dynamic State Label -->
+<div class="w-full flex justify-between items-center mt-3 text-on-surface-variant">
+<span class="font-body-sm text-body-sm flex items-center gap-1.5" id="telemetry-status">
+            <span class="material-symbols-outlined text-[15px] text-primary ">
+              check_circle
+            </span>
+            Ledger Synchronized
+          </span>
+<span class="font-label-md text-label-md text-primary tracking-wider font-mono text-secondary-fixed" id="telemetry-percentage">READY</span>
+</div>
+</div>
+</div>
+<!-- Bottom Hardware Proof & Version Footnote -->
+<div class="relative z-10 w-full flex flex-col items-center gap-1 opacity-0 animate-[fade-in_1s_cubic-bezier(0.16,1,0.3,1)_0.8s_forwards]">
+<div class="flex items-center gap-1.5 text-on-surface-variant/70">
+<span class="material-symbols-outlined text-[13px] text-primary" style="font-variation-settings: 'FILL' 1;">lock</span>
+<span class="font-label-sm text-label-sm tracking-wide">Secured by Zero-Knowledge Architecture</span>
+</div>
+<p class="font-label-sm text-label-sm text-on-surface-variant/40 tracking-wider">
+      EXPENSE TRACE V2.4.1 (BUILD 8902)
+    </p>
+</div>
+</div>
+<script>
+  (function initSplashScreenTelemetry() {
+    const progressBar = document.getElementById('splash-progress');
+    const statusLabel = document.getElementById('telemetry-status');
+    const percentLabel = document.getElementById('telemetry-percentage');
+
+    if (!progressBar || !statusLabel || !percentLabel) return;
+
+    const stages = [
+      { threshold: 22, text: "Syncing Encrypted Vault...", icon: "lock_clock" },
+      { threshold: 54, text: "Calibrating Neural Telemetry...", icon: "insights" },
+      { threshold: 82, text: "Verifying Hardware Key...", icon: "verified_user" },
+      { threshold: 98, text: "Session Secure • Opening Ledger", icon: "done_all" },
+      { threshold: 100, text: "Ledger Synchronized", icon: "check_circle" }
+    ];
+
+    let currentProgress = 8;
+    const intervalTime = 38;
+
+    const streamInterval = setInterval(() => {
+      // Natural non-linear loading cadence
+      const increment = Math.max(0.4, (100 - currentProgress) * 0.05 + (Math.random() * 1.4));
+      currentProgress = Math.min(100, currentProgress + increment);
+
+      progressBar.style.width = currentProgress.toFixed(1) + "%";
+      percentLabel.textContent = Math.floor(currentProgress) + "%";
+
+      for (let i = 0; i < stages.length; i++) {
+        if (currentProgress <= stages[i].threshold) {
+          statusLabel.innerHTML = `
+            <span class="material-symbols-outlined text-[15px] text-primary ${currentProgress < 98 ? 'animate-spin' : ''}">
+              ${stages[i].icon}
+            </span>
+            ${stages[i].text}
+          `;
+          break;
+        }
+      }
+
+      if (currentProgress >= 100) {
+        clearInterval(streamInterval);
+        percentLabel.textContent = "READY";
+        percentLabel.classList.add("text-secondary-fixed");
+      }
+    }, intervalTime);
+  })();
+</script></main>
+
+</body></html>

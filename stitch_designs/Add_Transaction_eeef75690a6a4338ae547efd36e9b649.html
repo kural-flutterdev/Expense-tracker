@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_stack" name="shell-type"/><title>Expense Trace</title><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "surface-bright": "#393939", "on-primary-fixed": "#00201c", "surface-tint": "#4fdbc8", "secondary-fixed": "#62fae3", "on-primary-fixed-variant": "#005048", "on-tertiary-fixed": "#400010", "primary-fixed-dim": "#4fdbc8", "surface-container-low": "#1c1b1b", "tertiary-fixed": "#ffdadc", "error-container": "#93000a", "background": "#131313", "inverse-on-surface": "#313030", "on-tertiary": "#67001f", "on-primary": "#003731", "outline": "#859490", "inverse-surface": "#e5e2e1", "error": "#ffb4ab", "primary": "#4fdbc8", "primary-fixed": "#71f8e4", "primary-container": "#14b8a6", "on-error-container": "#ffdad6", "surface-container": "#201f1f", "surface-dim": "#131313", "on-background": "#e5e2e1", "tertiary-fixed-dim": "#ffb2b9", "secondary-fixed-dim": "#3cddc7", "outline-variant": "#3c4947", "on-surface-variant": "#bbcac6", "on-tertiary-container": "#770827", "on-surface": "#e5e2e1", "inverse-primary": "#006b5f", "surface": "#131313", "on-primary-container": "#00423b", "on-secondary-container": "#004d44", "tertiary": "#ffb2b9", "secondary-container": "#03c6b2", "on-secondary": "#003731", "on-tertiary-fixed-variant": "#891933", "on-error": "#690005", "surface-container-lowest": "#0e0e0e", "on-secondary-fixed": "#00201c", "surface-container-high": "#2a2a2a", "tertiary-container": "#ff7a8c", "surface-container-highest": "#353534", "surface-variant": "#353534", "secondary": "#44e2cd", "on-secondary-fixed-variant": "#005047" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-lg": "1.5rem", "space-sm": "0.5rem", "margin-sm": "1rem", "margin-lg": "2rem", "space-md": "1rem", "margin": "1.25rem", "space-xl": "2rem", "gutter": "1rem", "space-xs": "0.25rem" }, "fontFamily": { "numeric-metric-lg": ["Outfit"], "body-sm": ["Inter"], "label-md": ["Inter"], "body-lg": ["Inter"], "display-lg": ["Outfit"], "headline-md": ["Outfit"], "display-lg-mobile": ["Outfit"], "numeric-metric-md": ["Outfit"], "headline-sm": ["Outfit"], "title-md": ["Inter"], "headline-lg": ["Outfit"], "body-md": ["Inter"], "label-sm": ["Inter"] }, "fontSize": { "numeric-metric-lg": ["36px", { "lineHeight": "42px", "letterSpacing": "-0.03em", "fontWeight": "700" }], "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }], "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "600" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "display-lg": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.03em", "fontWeight": "700" }], "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.025em", "fontWeight": "700" }], "numeric-metric-md": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "title-md": ["16px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "label-sm": ["10px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "600" }] } } } }</script><style>@layer base{html,body{width:100%;margin:0;padding:0;background-color:#131313;color:#e5e2e1;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-on-surface antialiased min-h-screen flex flex-col"><header class="fixed top-0 w-full z-50 pt-safe bg-surface/80 backdrop-blur-xl"><div class="h-16 px-gutter flex items-center justify-between"><div class="flex items-center gap-space-sm"><button aria-label="Go Back" class="w-11 h-11 flex items-center justify-center rounded-full text-on-surface hover:text-primary transition-colors" onclick="history.back()"><span class="material-symbols-outlined text-2xl">arrow_back_ios_new</span></button><img alt="Expense Trace Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrAUy8rBjxmDZA83X4UcvsorlSeZTbuXSuANH31c7jf3DGb3Ub6w9_M_QHEdHapkMgXtD2cKU6Tov5WlB02o3RFhNsCNydJGRW2wZUnd-c0OrnB1RxMn-NjujvzITkClRip_OZAnS5Pw5wB_VFIBcM9OXVKjk3zPFkcnKx_wPFxQtlBQqKTf2_WIsxTiTM9VuYeXRaV114LmXk6PwZGiV8gRor-Ob6dNlMbEnwAY2w"/><h1 class="font-headline-sm text-headline-sm text-on-surface tracking-tight">Add Transaction</h1></div><div class="flex items-center gap-space-xs"><button aria-label="Notifications" class="w-11 h-11 flex items-center justify-center rounded-full text-on-surface-variant hover:text-primary transition-colors"><span class="material-symbols-outlined text-2xl">notifications</span></button><div class="w-11 h-11 flex items-center justify-center"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-outline-variant/40" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB5DCyxD9kNc4vY6pDX19VwGURi9wbeOUCr4Tw7n5mvrVGXfha82l-ZKarN_ThNfRaLAYDm77wIZrfVS0bBS_mBgJvetCC5nSGp-uWlaiRyp-OaiqWHR-5hCHcWIZlb9AK4MKe44nvDR9KCxMkueMkGxLxLHVPWlBC_Db5BLntVJPyvs6UeuGLFBojz7NNuFG79Vy5h-qVKFLuOVs5Ihlbx8csr9b6mO190g6cy_A"/></div></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 pb-safe bg-surface"><div class="flex flex-col w-full relative pb-28">
+<!-- Ambient Atmospheric Glow Field -->
+<div class="absolute -top-12 left-1/2 -translate-x-1/2 w-80 h-80 bg-primary/10 rounded-full blur-[100px] pointer-events-none -z-10"></div>
+<!-- Modal Header & Quick Dismissal Bar -->
+<div class="px-margin pt-space-xs pb-space-sm flex items-center justify-between">
+<div class="flex items-center gap-space-xs">
+<div class="w-2 h-2 rounded-full bg-primary animate-pulse"></div>
+<span class="font-headline-sm text-headline-sm text-on-surface">New Entry</span>
+</div>
+<button aria-label="Close transaction modal" class="w-9 h-9 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center active:scale-95 transition-transform hover:text-on-surface" onclick="history.back()" type="button">
+<span class="material-symbols-outlined text-xl">close</span>
+</button>
+</div>
+<!-- Segmented Flow Toggle (Expense / Income) -->
+<div class="px-margin mb-space-md">
+<div class="p-1 rounded-full bg-surface-container-lowest flex items-center shadow-inner relative">
+<button class="flex-1 py-2 rounded-full font-label-md text-label-md transition-all duration-200 flex items-center justify-center gap-1.5 bg-surface-container-high text-primary shadow-sm" id="type-expense" type="button">
+<span class="material-symbols-outlined text-base">arrow_downward_alt</span>
+<span>Expense</span>
+</button>
+<button class="flex-1 py-2 rounded-full font-label-md text-label-md text-on-surface-variant transition-all duration-200 flex items-center justify-center gap-1.5 hover:text-on-surface" id="type-income" type="button">
+<span class="material-symbols-outlined text-base">arrow_upward_alt</span>
+<span>Income</span>
+</button>
+</div>
+</div>
+<!-- Hero Amount Entry + OCR Smart Camera Trigger -->
+<div class="px-margin mb-space-lg">
+<div class="rounded-xl bg-surface-container-low p-space-md shadow-xl relative overflow-hidden flex flex-col justify-between">
+<!-- Glow Corner -->
+<div class="absolute -right-8 -bottom-8 w-28 h-28 bg-primary/15 rounded-full blur-2xl pointer-events-none"></div>
+<div class="flex items-center justify-between mb-space-xs">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Amount Spent</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container-highest text-primary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-xs">auto_awesome</span> Instant Log
+        </span>
+</div>
+<div class="flex items-center justify-between gap-space-sm">
+<!-- Interactive Value Display -->
+<div class="flex items-baseline min-w-0">
+<span class="font-display-lg-mobile text-display-lg-mobile text-on-surface-variant select-none mr-1">₹</span>
+<span class="font-display-lg-mobile text-display-lg-mobile text-on-surface tracking-tight font-bold" id="amount-display">450.00</span>
+<span class="inline-block w-0.5 h-8 bg-primary ml-1 animate-pulse align-middle"></span>
+</div>
+<!-- Smart OCR Scanner Button -->
+<button class="relative group flex flex-col items-center justify-center p-2 rounded-xl bg-surface-container active:scale-95 transition-all text-on-surface" id="ocr-trigger-btn" type="button">
+<div class="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-on-primary transition-colors relative">
+<span class="material-symbols-outlined text-2xl">document_scanner</span>
+<span class="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-primary text-on-primary font-label-sm text-[9px] uppercase tracking-wider font-bold shadow-md">OCR</span>
+</div>
+<span class="font-label-sm text-label-sm mt-1 text-on-surface-variant group-hover:text-primary transition-colors">Scan Bill</span>
+</button>
+</div>
+<!-- OCR Status Toast (Micro-Interaction) -->
+<div class="hidden mt-3 pt-2.5 flex items-center justify-between text-on-surface-variant" id="ocr-badge">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-primary text-sm">verified</span>
+<span class="font-body-sm text-body-sm text-primary">Scanned from invoice #8921</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">99.4% Match</span>
+</div>
+</div>
+</div>
+<!-- Merchant & Timeline Inputs -->
+<div class="px-margin mb-space-lg flex flex-col gap-space-sm">
+<!-- Merchant Field -->
+<div class="rounded-xl bg-surface-container-low p-space-sm flex items-center gap-space-sm shadow-sm focus-within:bg-surface-container">
+<div class="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center text-on-surface-variant flex-shrink-0">
+<span class="material-symbols-outlined text-xl">storefront</span>
+</div>
+<div class="flex-1 min-w-0">
+<label class="block font-label-sm text-label-sm text-on-surface-variant" for="merchant-input">Merchant / Payee</label>
+<input class="w-full bg-transparent text-on-surface font-title-md text-title-md placeholder-on-surface-variant/40 outline-none truncate" id="merchant-input" placeholder="e.g. Blue Tokai, Apple Store" type="text" value="Starbucks Reserve, Bandra"/>
+</div>
+<button aria-label="Clear merchant input" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors" onclick="document.getElementById('merchant-input').value=''" type="button">
+<span class="material-symbols-outlined text-lg">cancel</span>
+</button>
+</div>
+<!-- Date & Timestamp Selector -->
+<button class="w-full rounded-xl bg-surface-container-low p-space-sm flex items-center gap-space-sm text-left active:scale-[0.99] transition-transform" type="button">
+<div class="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center text-on-surface-variant flex-shrink-0">
+<span class="material-symbols-outlined text-xl">calendar_today</span>
+</div>
+<div class="flex-1 min-w-0">
+<span class="block font-label-sm text-label-sm text-on-surface-variant">Transaction Time</span>
+<span class="block font-title-md text-title-md text-on-surface truncate">Today, 14 Oct 2024 • 04:30 PM</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-xl">expand_more</span>
+</button>
+</div>
+<!-- Horizontal Dynamic Category Pill Rail -->
+<div class="mb-space-lg">
+<div class="px-margin flex items-center justify-between mb-space-sm">
+<span class="font-label-md text-label-md text-on-surface uppercase tracking-wider">Classification</span>
+<span class="font-label-sm text-label-sm text-primary">All Categories (12)</span>
+</div>
+<div class="flex items-center gap-space-xs overflow-x-auto px-margin scrollbar-none">
+<!-- Active Pill -->
+<button class="category-pill flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-primary text-on-primary font-label-md text-label-md flex-shrink-0 shadow-md" type="button">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">restaurant</span>
+<span>Food &amp; Dining</span>
+</button>
+<!-- Category Inactive Items -->
+<button class="category-pill flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-md text-label-md flex-shrink-0 active:bg-surface-container" type="button">
+<span class="material-symbols-outlined text-lg">directions_car</span>
+<span>Transport</span>
+</button>
+<button class="category-pill flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-md text-label-md flex-shrink-0 active:bg-surface-container" type="button">
+<span class="material-symbols-outlined text-lg">shopping_bag</span>
+<span>Shopping</span>
+</button>
+<button class="category-pill flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-md text-label-md flex-shrink-0 active:bg-surface-container" type="button">
+<span class="material-symbols-outlined text-lg">bolt</span>
+<span>Bills &amp; Utility</span>
+</button>
+<button class="category-pill flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-md text-label-md flex-shrink-0 active:bg-surface-container" type="button">
+<span class="material-symbols-outlined text-lg">movie</span>
+<span>Entertainment</span>
+</button>
+<button class="category-pill flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-md text-label-md flex-shrink-0 active:bg-surface-container" type="button">
+<span class="material-symbols-outlined text-lg">favorite</span>
+<span>Health</span>
+</button>
+</div>
+</div>
+<!-- Payment Method Selectors -->
+<div class="px-margin mb-space-lg">
+<div class="flex items-center justify-between mb-space-sm">
+<span class="font-label-md text-label-md text-on-surface uppercase tracking-wider">Debit Source</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Default: UPI</span>
+</div>
+<div class="grid grid-cols-1 gap-space-xs">
+<!-- UPI Active Choice -->
+<label class="payment-card flex items-center justify-between p-space-sm rounded-xl bg-surface-container-high text-on-surface cursor-pointer shadow-md transition-all">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-full bg-primary/20 text-primary flex items-center justify-center flex-shrink-0">
+<span class="material-symbols-outlined text-xl">account_balance_wallet</span>
+</div>
+<div>
+<div class="font-title-md text-title-md text-on-surface">UPI Handle</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Google Pay / phonepe@okaxis</div>
+</div>
+</div>
+<div class="w-6 h-6 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-sm">
+<span class="material-symbols-outlined text-base">check</span>
+</div>
+</label>
+<!-- Credit Card Card -->
+<label class="payment-card flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low text-on-surface cursor-pointer hover:bg-surface-container transition-all">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-full bg-surface-container-highest text-on-surface-variant flex items-center justify-center flex-shrink-0">
+<span class="material-symbols-outlined text-xl">credit_card</span>
+</div>
+<div>
+<div class="font-title-md text-title-md text-on-surface">HDFC Infinia Metal</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Primary • ****4092</div>
+</div>
+</div>
+<div class="w-6 h-6 rounded-full bg-surface-container-highest flex items-center justify-center text-transparent">
+<span class="material-symbols-outlined text-base">check</span>
+</div>
+</label>
+<!-- Cash Card -->
+<label class="payment-card flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low text-on-surface cursor-pointer hover:bg-surface-container transition-all">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-full bg-surface-container-highest text-on-surface-variant flex items-center justify-center flex-shrink-0">
+<span class="material-symbols-outlined text-xl">payments</span>
+</div>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Liquid Cash</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Wallet balance</div>
+</div>
+</div>
+<div class="w-6 h-6 rounded-full bg-surface-container-highest flex items-center justify-center text-transparent">
+<span class="material-symbols-outlined text-base">check</span>
+</div>
+</label>
+</div>
+</div>
+<!-- Optional Details: Note & Tag Capsule -->
+<div class="px-margin mb-space-lg">
+<div class="rounded-xl bg-surface-container-low p-space-sm flex items-start gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center text-on-surface-variant flex-shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-xl">label</span>
+</div>
+<div class="flex-1 min-w-0">
+<label class="block font-label-sm text-label-sm text-on-surface-variant" for="memo-input">Notes &amp; Smart Tags</label>
+<textarea class="w-full bg-transparent text-on-surface font-body-md text-body-md placeholder-on-surface-variant/40 outline-none resize-none" id="memo-input" placeholder="Client brew tasting, project alpha (#coffee, #work)..." rows="2"></textarea>
+</div>
+</div>
+</div>
+<!-- Persistent Floating Bottom Commitment Deck -->
+<div class="fixed bottom-0 left-0 right-0 p-margin bg-gradient-to-t from-surface via-surface/95 to-transparent pb-safe pointer-events-none z-40">
+<div class="max-w-md mx-auto pointer-events-auto">
+<button class="w-full h-14 rounded-full bg-primary text-on-primary font-headline-sm text-headline-sm flex items-center justify-center gap-2 shadow-2xl active:scale-[0.98] transition-transform" id="save-btn" type="button">
+<span class="material-symbols-outlined text-2xl font-bold">check_circle</span>
+<span>Save Transaction • ₹450.00</span>
+</button>
+</div>
+</div>
+<!-- Mock Scanner Overlay Sheet -->
+<div class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md hidden flex-col justify-between p-6" id="scanner-modal">
+<div class="flex items-center justify-between text-on-surface pt-safe">
+<span class="font-headline-sm text-headline-sm flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">view_in_ar</span>
+        Document Sight AI
+      </span>
+<button aria-label="Dismiss receipt scanner" class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface" id="close-scanner" type="button">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<!-- Viewfinder Area -->
+<div class="relative w-full aspect-[3/4] max-w-xs mx-auto rounded-2xl bg-surface-container-lowest overflow-hidden flex items-center justify-center">
+<div class="absolute inset-4 rounded-xl border-2 border-dashed border-primary/40 pointer-events-none"></div>
+<div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-primary to-transparent animate-[pulse_1.5s_infinite]"></div>
+<div class="text-center p-4">
+<span class="material-symbols-outlined text-5xl text-primary animate-bounce">center_focus_strong</span>
+<p class="font-title-md text-title-md text-on-surface mt-3">Align receipt in box</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Total, date &amp; vendor read automatically</p>
+</div>
+</div>
+<!-- Capture CTA -->
+<div class="pb-safe flex flex-col items-center gap-3">
+<button class="px-8 py-3.5 rounded-full bg-primary text-on-primary font-headline-sm text-headline-sm shadow-lg flex items-center gap-2" id="simulate-scan-success" type="button">
+<span class="material-symbols-outlined">shutter_speed</span>
+        Snap &amp; Parse
+      </button>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Encrypted on-device neural parser</span>
+</div>
+</div>
+</div>
+<script>
+  // Flow Type Selector Interaction
+  const btnExpense = document.getElementById('type-expense');
+  const btnIncome = document.getElementById('type-income');
+
+  btnExpense.addEventListener('click', () => {
+    btnExpense.className = "flex-1 py-2 rounded-full font-label-md text-label-md transition-all duration-200 flex items-center justify-center gap-1.5 bg-surface-container-high text-primary shadow-sm";
+    btnIncome.className = "flex-1 py-2 rounded-full font-label-md text-label-md text-on-surface-variant transition-all duration-200 flex items-center justify-center gap-1.5 hover:text-on-surface";
+  });
+
+  btnIncome.addEventListener('click', () => {
+    btnIncome.className = "flex-1 py-2 rounded-full font-label-md text-label-md transition-all duration-200 flex items-center justify-center gap-1.5 bg-surface-container-high text-primary shadow-sm";
+    btnExpense.className = "flex-1 py-2 rounded-full font-label-md text-label-md text-on-surface-variant transition-all duration-200 flex items-center justify-center gap-1.5 hover:text-on-surface";
+  });
+
+  // Category Pill Selection
+  const pills = document.querySelectorAll('.category-pill');
+  pills.forEach((pill) => {
+    pill.addEventListener('click', () => {
+      pills.forEach((p) => {
+        p.className = "category-pill flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-md text-label-md flex-shrink-0 active:bg-surface-container";
+        const icon = p.querySelector('.material-symbols-outlined');
+        if (icon) icon.style.fontVariationSettings = "'FILL' 0";
+      });
+      pill.className = "category-pill flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-primary text-on-primary font-label-md text-label-md flex-shrink-0 shadow-md";
+      const activeIcon = pill.querySelector('.material-symbols-outlined');
+      if (activeIcon) activeIcon.style.fontVariationSettings = "'FILL' 1";
+    });
+  });
+
+  // Scanner Simulator
+  const ocrTrigger = document.getElementById('ocr-trigger-btn');
+  const scannerModal = document.getElementById('scanner-modal');
+  const closeScanner = document.getElementById('close-scanner');
+  const simulateScan = document.getElementById('simulate-scan-success');
+  const ocrBadge = document.getElementById('ocr-badge');
+  const amountDisplay = document.getElementById('amount-display');
+  const merchantInput = document.getElementById('merchant-input');
+  const saveBtn = document.getElementById('save-btn');
+
+  ocrTrigger.addEventListener('click', () => {
+    scannerModal.classList.remove('hidden');
+    scannerModal.classList.add('flex');
+  });
+
+  closeScanner.addEventListener('click', () => {
+    scannerModal.classList.add('hidden');
+    scannerModal.classList.remove('flex');
+  });
+
+  simulateScan.addEventListener('click', () => {
+    scannerModal.classList.add('hidden');
+    scannerModal.classList.remove('flex');
+    ocrBadge.classList.remove('hidden');
+    amountDisplay.textContent = "1,240.50";
+    merchantInput.value = "Blue Tokai Coffee Roasters";
+    saveBtn.innerHTML = '<span class="material-symbols-outlined text-2xl font-bold">check_circle</span><span>Save Transaction &bull; ₹1,240.50</span>';
+  });
+
+  // Save Flow Feedback
+  saveBtn.addEventListener('click', () => {
+    const originalContent = saveBtn.innerHTML;
+    saveBtn.innerHTML = '<span class="material-symbols-outlined text-2xl animate-spin">refresh</span><span>Saving...</span>';
+    setTimeout(() => {
+      saveBtn.innerHTML = '<span class="material-symbols-outlined text-2xl">done_all</span><span>Recorded!</span>';
+      setTimeout(() => {
+        saveBtn.innerHTML = originalContent;
+      }, 1500);
+    }, 600);
+  });
+</script></main></body></html>
