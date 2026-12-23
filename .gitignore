@@ -4,6 +4,8 @@
 *.pyc
 *.swp
 .DS_Store
+Thumbs.db
+desktop.ini
 .atom/
 .buildlog/
 .history
@@ -12,16 +14,19 @@
 migrate_working_dir/
 emulator_*.png
 
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+android/local.properties
+*.jks
+*.keystore
+
 # IntelliJ related
 *.iml
 *.ipr
 *.iws
 .idea/
-
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
 
 # Flutter/Dart/Pub related
 **/doc/api/
@@ -34,15 +39,19 @@ emulator_*.png
 /build/*
 !/build/web
 
+# Release APKs
+*.apk
+!releases/ExpenseTrace.apk
+*.aab
+*.ipa
 
-
-# Symbolication related
+# Symbolication & Obfuscation
 app.*.symbols
-
-# Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
+# Android Studio / Gradle build artifacts
+/android/.gradle
+/android/.kotlin
 /android/app/debug
 /android/app/profile
 /android/app/release
