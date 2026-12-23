@@ -139,7 +139,7 @@ class _SafeDeleteDialogState extends State<SafeDeleteDialog> {
           } : null,
           style: ElevatedButton.styleFrom(
             backgroundColor: theme.colorScheme.error,
-            foregroundColor: Colors.white,
+            foregroundColor: theme.colorScheme.onError,
             disabledBackgroundColor: theme.colorScheme.error.withValues(alpha: 0.2),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

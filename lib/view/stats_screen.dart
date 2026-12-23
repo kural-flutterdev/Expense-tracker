@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../models/transaction.dart';
 import '../utilities/app_colors.dart';
 import '../utilities/currency_formatter.dart';
 import '../utilities/transaction_provider.dart';
@@ -138,7 +139,11 @@ class _StatsScreenState extends State<StatsScreen> {
     );
   }
 
-  String _calculateDailyAverage(double totalSpent, TimeframeOption option) {
+  String _calculateDailyAverage(
+    double totalSpent,
+    TimeframeOption option,
+    List<Transaction> txns,
+  ) {
     if (totalSpent <= 0) return '${CurrencyFormatter.symbol}0 / day avg';
     final now = DateTime.now();
     int days = 1;
@@ -153,7 +158,16 @@ class _StatsScreenState extends State<StatsScreen> {
         days = (now.difference(DateTime(now.year, 1, 1)).inDays + 1).clamp(1, 366);
         break;
       case TimeframeOption.allTime:
-        days = 30;
+        if (txns.isEmpty) {
+          days = 1;
+        } else {
+          final earliest = txns
+              .map((t) => t.date)
+              .reduce((a, b) => a.isBefore(b) ? a : b);
+          final startDay = DateTime(earliest.year, earliest.month, earliest.day);
+          final today = DateTime(now.year, now.month, now.day);
+          days = (today.difference(startDay).inDays + 1).clamp(1, 36500);
+        }
         break;
     }
     final avg = (totalSpent / days).round();
@@ -243,7 +257,7 @@ class _StatsScreenState extends State<StatsScreen> {
                             const SizedBox(height: 20),
 
                             // Spending Hero Metric Card
-                            _buildHeroMetricCard(totalSpent, currentConfig),
+                            _buildHeroMetricCard(totalSpent, currentConfig, txns),
                             const SizedBox(height: 20),
 
                             // Interactive 5-Bar Vertical Distribution Chart
@@ -360,8 +374,12 @@ class _StatsScreenState extends State<StatsScreen> {
     );
   }
 
-  Widget _buildHeroMetricCard(double totalSpent, TimeframeConfig config) {
-    final dailyAvg = _calculateDailyAverage(totalSpent, config.option);
+  Widget _buildHeroMetricCard(
+    double totalSpent,
+    TimeframeConfig config,
+    List<Transaction> txns,
+  ) {
+    final dailyAvg = _calculateDailyAverage(totalSpent, config.option, txns);
 
     return Container(
       width: double.infinity,

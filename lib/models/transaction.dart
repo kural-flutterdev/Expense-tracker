@@ -58,12 +58,13 @@ class Transaction extends HiveObject {
     };
   }
 
-  factory Transaction.fromMap(Map<String, dynamic> data) {
+  factory Transaction.fromMap(Map<String, dynamic> data, {String? docId}) {
+    final rawId = (data['id'] as String?)?.trim();
     return Transaction(
-      id: data['id'] ?? '',
+      id: (rawId != null && rawId.isNotEmpty) ? rawId : (docId ?? ''),
       title: data['title'] ?? 'Untitled',
       amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
-      date: data['date'] != null ? DateTime.parse(data['date']) : DateTime.now(),
+      date: _parseDateTime(data['date']) ?? DateTime.now(),
       categoryLabel: (data['category'] ?? 'others').toString().toLowerCase(),
       paymentType: PaymentType.values.firstWhere(
         (e) => e.name == data['paymentType'],
@@ -73,7 +74,19 @@ class Transaction extends HiveObject {
         (e) => e.name == data['type'],
         orElse: () => TransactionType.expense,
       ),
-      deletedAt: data['deletedAt'] != null ? DateTime.parse(data['deletedAt']) : null,
+      deletedAt: _parseDateTime(data['deletedAt']),
     );
+  }
+
+  static DateTime? _parseDateTime(dynamic value) {
+    if (value == null) return null;
+    if (value is DateTime) return value;
+    if (value is String) return DateTime.tryParse(value);
+    try {
+      // Handles Firestore Timestamp without importing cloud_firestore here
+      final dynamic converted = (value as dynamic).toDate();
+      if (converted is DateTime) return converted;
+    } catch (_) {}
+    return null;
   }
 }

@@ -1,10 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart' hide Transaction;
 import 'package:expense_trace/services/auth_service.dart';
 import 'package:expense_trace/services/hive_service.dart';
+import 'package:flutter/foundation.dart';
 import '../models/transaction.dart';
 
 class FirestoreService {
-  final _db = FirebaseFirestore.instance;
+  FirebaseFirestore get _db => FirebaseFirestore.instance;
   final _authService = AuthService();
   final _hiveService = HiveService();
 
@@ -23,20 +24,59 @@ class FirestoreService {
         .set(transaction.toMap());
   }
 
-  Stream<List<Transaction>> getTransactions() {
-    final user = _authService.currentUser;
-    if (user == null) return Stream<List<Transaction>>.empty();
+  List<Transaction> _parseSnapshot(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+  ) {
+    final list = <Transaction>[];
+    for (final doc in snapshot.docs) {
+      try {
+        final tx = Transaction.fromMap(doc.data(), docId: doc.id);
+        if (tx.deletedAt == null) {
+          list.add(tx);
+        }
+      } catch (e) {
+        debugPrint('Skipping malformed transaction ${doc.id}: $e');
+      }
+    }
+    list.sort((a, b) => b.date.compareTo(a.date));
+    return list;
+  }
+
+  Stream<({List<Transaction> transactions, bool isFromCache})> watchTransactions({
+    String? uid,
+  }) {
+    final resolvedUid = uid ?? _authService.currentUser?.uid;
+    if (resolvedUid == null || resolvedUid.isEmpty) {
+      return const Stream.empty();
+    }
 
     return _db
         .collection('users')
-        .doc(user.uid)
+        .doc(resolvedUid)
         .collection('transactions')
         .orderBy('date', descending: true)
         .snapshots()
-        .map<List<Transaction>>((snapshot) => snapshot.docs
-            .map((doc) => Transaction.fromMap(doc.data()))
-            .where((tx) => tx.deletedAt == null) // Show only active items
-            .toList());
+        .map((snapshot) => (
+              transactions: _parseSnapshot(snapshot),
+              isFromCache: snapshot.metadata.isFromCache,
+            ));
+  }
+
+  Future<List<Transaction>> fetchTransactionsOnce({
+    required String uid,
+    Source source = Source.serverAndCache,
+  }) async {
+    final snapshot = await _db
+        .collection('users')
+        .doc(uid)
+        .collection('transactions')
+        .orderBy('date', descending: true)
+        .get(GetOptions(source: source));
+    return _parseSnapshot(snapshot);
+  }
+
+  Stream<List<Transaction>> getTransactions() {
+    return watchTransactions().map((event) => event.transactions);
   }
 
   Future<void> deleteTransaction(String id) async {

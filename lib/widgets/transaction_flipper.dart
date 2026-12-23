@@ -1,53 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:animated_flip_counter/animated_flip_counter.dart';
-import 'package:intl/intl.dart'; // For currency formatting
+import 'package:provider/provider.dart';
 import '../utilities/currency_formatter.dart';
+import '../utilities/transaction_provider.dart';
 
-class TransactionFlipper extends StatefulWidget {
-  const TransactionFlipper({super.key});
+class TransactionFlipper extends StatelessWidget {
+  final double? value;
 
-  @override
-  State<TransactionFlipper> createState() => _TransactionFlipperState();
-}
-
-class _TransactionFlipperState extends State<TransactionFlipper> {
-  late Stream<double> _expenseStream;
-
-  @override
-  void initState() {
-    super.initState();
-    _expenseStream = Stream.periodic(
-      const Duration(seconds: 2),
-      (count) => (count % 2 == 0 ? 150.75 : -75.25), // Simulated expense/income updates
-    );
-  }
+  const TransactionFlipper({super.key, this.value});
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<double>(
-      stream: _expenseStream,
-      initialData: 0.0,
-      builder: (context, snapshot) {
-        final value = snapshot.data ?? 0.0;
-        final currencyFormatter = NumberFormat.currency(
-          symbol: CurrencyFormatter.symbol,
-          decimalDigits: 2,
-        );
+    final resolvedValue = value ?? _tryReadProviderBalance(context);
+    final theme = Theme.of(context);
 
-        final theme = Theme.of(context);
-        return AnimatedFlipCounter(
-          value: value,
-          fractionDigits: 2,
-          duration: const Duration(milliseconds: 800),
-          curve: Curves.easeInOut,
-          prefix: currencyFormatter.currencySymbol,
-          textStyle: TextStyle(
-            fontSize: 40,
-            fontWeight: FontWeight.bold,
-            color: value >= 0 ? theme.colorScheme.primary : theme.colorScheme.error,
-          ),
-        );
-      },
+    return AnimatedFlipCounter(
+      value: resolvedValue,
+      fractionDigits: 2,
+      duration: const Duration(milliseconds: 800),
+      curve: Curves.easeInOut,
+      prefix: CurrencyFormatter.symbol,
+      textStyle: TextStyle(
+        fontSize: 40,
+        fontWeight: FontWeight.bold,
+        color: resolvedValue >= 0
+            ? theme.colorScheme.primary
+            : theme.colorScheme.error,
+      ),
     );
+  }
+
+  double _tryReadProviderBalance(BuildContext context) {
+    try {
+      return context.watch<TransactionProvider>().totalBalance;
+    } catch (_) {
+      return 0.0;
+    }
   }
 }

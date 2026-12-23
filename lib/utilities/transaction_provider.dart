@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart' show Source;
 import 'package:expense_trace/models/payment_type.dart';
 import 'package:expense_trace/models/transaction_type.dart';
 import 'package:expense_trace/services/hive_service.dart';
@@ -15,21 +16,33 @@ class TransactionProvider extends ChangeNotifier {
 
   List<Transaction> _transactions = [];
   PaymentType _paymentType = PaymentType.upi;
-  double _monthlyBudget = 60000.0;
+  double _monthlyBudget = 0.0;
   String _currencyCode = CurrencyFormatter.defaultCurrencyCode;
   bool _aiAutoCategorize = true;
   List<Transaction> _backupTransactions = [];
 
-  StreamSubscription<List<Transaction>>? _transactionSubscription;
+  bool _isSyncing = false;
+  bool _hasFirestoreData = false;
+  Future<void>? _inFlightFallback;
+  String? _activeUid;
+  Timer? _retryTimer;
+
+  StreamSubscription<({List<Transaction> transactions, bool isFromCache})>?
+      _transactionSubscription;
   StreamSubscription<User?>? _authSubscription;
 
   PaymentType get paymentType => _paymentType;
   List<Transaction> get transactions => _transactions;
   double get monthlyBudget => _monthlyBudget;
+  bool get hasMonthlyBudget => _monthlyBudget > 0;
+  bool get isSyncing => _isSyncing;
   CurrencyInfo get currency => CurrencyFormatter.getByCode(_currencyCode);
   String get currencyCode => currency.code;
   String get currencySymbol => currency.symbol;
   bool get isAiAutoCategorizeEnabled => _aiAutoCategorize;
+  String? get activeUid => _activeUid;
+  bool get hasFirestoreData => _hasFirestoreData;
+  int get localCachedTransactionCount => _hiveService.cachedTransactionCount;
 
   double get budgetUsedRatio =>
       _monthlyBudget > 0 ? (totalExpense / _monthlyBudget).clamp(0.0, 1.0) : 0.0;
@@ -55,23 +68,42 @@ class TransactionProvider extends ChangeNotifier {
   }
 
   TransactionProvider() {
-    // 1. Instantly load offline Hive cached transactions
-    _initTransactions();
-
-    // 2. Listen to authentication state changes to sync Firestore
-    _authSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
-      if (user != null) {
-        _startListeningToTransactions();
-      } else {
-        _stopListeningToTransactions();
-        _loadHiveTransactions();
-      }
-    });
+    _initProvider();
   }
 
-  Future<void> _initTransactions() async {
+  Future<void> _initProvider() async {
+    User? currentUser;
+    try {
+      currentUser = FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      // Firebase not initialized in headless unit tests
+    }
+
+    if (currentUser != null) {
+      _activeUid = currentUser.uid;
+      await _loadHiveTransactionsIfMatchingUid(currentUser.uid);
+      _startListeningToTransactions(currentUser);
+    } else {
+      await _loadHiveTransactions();
+    }
+
     await _loadSettings();
-    await _loadHiveTransactions();
+
+    // Listen to authentication state changes to sync Firestore on login/logout
+    try {
+      _authSubscription =
+          FirebaseAuth.instance.authStateChanges().listen((user) {
+        if (user != null) {
+          if (_activeUid != user.uid || _transactionSubscription == null) {
+            _startListeningToTransactions(user);
+          }
+        } else {
+          _handleSignedOut();
+        }
+      });
+    } catch (e) {
+      debugPrint('Firebase auth listener unavailable: $e');
+    }
   }
 
   Future<void> _loadSettings() async {
@@ -101,9 +133,23 @@ class TransactionProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> _loadHiveTransactionsIfMatchingUid(String uid) async {
+    try {
+      final cachedUid = await _hiveService.getCachedUid();
+      if (cachedUid == uid && !_hasFirestoreData) {
+        await _loadHiveTransactions();
+      }
+    } catch (e) {
+      debugPrint('Error checking cached uid: $e');
+    }
+  }
+
   Future<void> _loadHiveTransactions() async {
     try {
+      if (_activeUid != null && _hasFirestoreData) return;
       final cached = await _hiveService.getTransactions();
+      if (_activeUid != null && _hasFirestoreData) return;
+
       // Purge any legacy dummy seed transactions if present in local Hive
       final cleanList = <Transaction>[];
       for (var tx in cached) {
@@ -120,33 +166,217 @@ class TransactionProvider extends ChangeNotifier {
     }
   }
 
-  void _startListeningToTransactions() {
-    _transactionSubscription?.cancel();
-    _transactionSubscription = _firestoreService.getTransactions().listen(
-      (List<Transaction> event) {
-        // Filter out any legacy dummy seeds that might have been synced previously
-        final validUserTransactions =
-            event.where((tx) => !tx.id.startsWith('seed_')).toList();
+  Future<void> _syncHiveCache(String uid, List<Transaction> items) async {
+    try {
+      await _hiveService.replaceAll(items);
+      await _hiveService.saveCachedUid(uid);
+    } catch (e) {
+      debugPrint('Error syncing Hive cache: $e');
+    }
+  }
 
-        if (validUserTransactions.isNotEmpty) {
-          _transactions = validUserTransactions
-            ..sort((a, b) => b.date.compareTo(a.date));
-          for (var tx in validUserTransactions) {
-            _hiveService.addTransaction(tx);
-          }
-          notifyListeners();
-        } else {
-          // If remote Firestore has no records yet for this user, keep fresh empty state.
-          // Do NOT delete anything from Firestore, and do NOT insert dummy seeds.
-          _transactions = [];
-          notifyListeners();
+  void _startListeningToTransactions(User user, {int retryCount = 0}) {
+    _retryTimer?.cancel();
+    _transactionSubscription?.cancel();
+
+    final isNewUser = _activeUid != user.uid;
+    _activeUid = user.uid;
+    if (isNewUser) {
+      _hasFirestoreData = false;
+      _transactions = [];
+    }
+    _isSyncing = !_hasFirestoreData;
+    notifyListeners();
+
+    _transactionSubscription =
+        _firestoreService.watchTransactions(uid: user.uid).listen(
+      (event) {
+        if (_activeUid != user.uid) return;
+
+        // Filter out any legacy dummy seeds that might have been synced previously
+        final validUserTransactions = event.transactions
+            .where((tx) => !tx.id.startsWith('seed_'))
+            .toList();
+
+        if (event.isFromCache && validUserTransactions.isEmpty) {
+          // Local Firestore cache may be unhydrated right after login;
+          // fetch directly from server instead of showing an empty state prematurely.
+          _fetchFromServerFallback(user);
+          return;
         }
+
+        _hasFirestoreData = true;
+        _isSyncing = false;
+        _retryTimer?.cancel();
+        _transactions = validUserTransactions
+          ..sort((a, b) => b.date.compareTo(a.date));
+        notifyListeners();
+        _syncHiveCache(user.uid, _transactions);
       },
       onError: (err) {
         debugPrint('Firestore listen error: $err');
-        _loadHiveTransactions();
+        _fetchFromServerFallback(user, refreshToken: true);
+        if (retryCount < 3 && _activeUid == user.uid) {
+          _retryTimer?.cancel();
+          _retryTimer = Timer(const Duration(seconds: 2), () {
+            if (_activeUid == user.uid) {
+              _startListeningToTransactions(user, retryCount: retryCount + 1);
+            }
+          });
+        } else {
+          _isSyncing = false;
+          _loadHiveTransactionsIfMatchingUid(user.uid);
+        }
       },
     );
+
+    // Ensure immediate server sync right after login even if snapshots() stalls
+    if (!_hasFirestoreData) {
+      _fetchFromServerFallback(user);
+    }
+  }
+
+  Future<void> _fetchFromServerFallback(
+    User user, {
+    bool refreshToken = false,
+  }) {
+    if (_inFlightFallback != null) {
+      return _inFlightFallback!;
+    }
+    final future = _runServerFallback(user, refreshToken: refreshToken);
+    _inFlightFallback = future;
+    return future.whenComplete(() {
+      if (identical(_inFlightFallback, future)) {
+        _inFlightFallback = null;
+      }
+    });
+  }
+
+  Future<void> _runServerFallback(
+    User user, {
+    bool refreshToken = false,
+  }) async {
+    try {
+      if (refreshToken) {
+        await user.getIdToken(true);
+      }
+      final remote = await _firestoreService.fetchTransactionsOnce(
+        uid: user.uid,
+        source: Source.server,
+      );
+      if (_activeUid != user.uid) return;
+
+      final valid = remote.where((tx) => !tx.id.startsWith('seed_')).toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+      _hasFirestoreData = true;
+      _isSyncing = false;
+      _transactions = valid;
+      notifyListeners();
+      await _syncHiveCache(user.uid, valid);
+    } catch (e) {
+      debugPrint('Firestore server fallback fetch error: $e');
+      try {
+        final cachedRemote = await _firestoreService.fetchTransactionsOnce(
+          uid: user.uid,
+          source: Source.serverAndCache,
+        );
+        if (_activeUid == user.uid && cachedRemote.isNotEmpty) {
+          final valid = cachedRemote
+              .where((tx) => !tx.id.startsWith('seed_'))
+              .toList()
+            ..sort((a, b) => b.date.compareTo(a.date));
+          _hasFirestoreData = true;
+          _transactions = valid;
+          await _syncHiveCache(user.uid, valid);
+        }
+      } catch (_) {}
+      if (_activeUid == user.uid) {
+        _isSyncing = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Explicitly refreshes transactions after login so the dashboard reflects
+  /// the authenticated user's cloud records immediately.
+  Future<void> syncAfterLogin(User user) async {
+    if (_activeUid != user.uid || _transactionSubscription == null) {
+      _startListeningToTransactions(user);
+    }
+    if (!_hasFirestoreData) {
+      await _fetchFromServerFallback(user);
+    }
+  }
+
+  /// Reloads local Hive transactions when continuing in guest mode.
+  Future<void> refreshForGuest() async {
+    _activeUid = null;
+    _hasFirestoreData = false;
+    _isSyncing = false;
+    _retryTimer?.cancel();
+    _stopListeningToTransactions();
+    await _loadHiveTransactions();
+  }
+
+  /// Clears local Hive transaction cache and cached UID without modifying cloud records.
+  Future<void> clearLocalCache() async {
+    await _hiveService.clearAll();
+    await _hiveService.saveCachedUid(null);
+    if (_activeUid == null) {
+      _transactions = [];
+      notifyListeners();
+      return;
+    }
+
+    User? user;
+    try {
+      user = FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      // Firebase not initialized in headless unit tests
+    }
+    if (user != null) {
+      _hasFirestoreData = false;
+      _isSyncing = true;
+      notifyListeners();
+      await _fetchFromServerFallback(user);
+    } else {
+      _transactions = [];
+      notifyListeners();
+    }
+  }
+
+  /// Forces a fresh reload from Firestore (if signed in) or Hive (if guest).
+  Future<void> forceRefresh() async {
+    User? user;
+    try {
+      user = FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      // Firebase not initialized in headless unit tests
+    }
+    if (user != null) {
+      _hasFirestoreData = false;
+      _isSyncing = true;
+      notifyListeners();
+      await _fetchFromServerFallback(user);
+    } else {
+      await _loadHiveTransactions();
+    }
+  }
+
+  Future<void> _handleSignedOut() async {
+    final wasCloudUser = _activeUid != null;
+    _activeUid = null;
+    _hasFirestoreData = false;
+    _isSyncing = false;
+    _retryTimer?.cancel();
+    _stopListeningToTransactions();
+    if (wasCloudUser) {
+      _transactions = [];
+      notifyListeners();
+    } else {
+      await _loadHiveTransactions();
+    }
   }
 
   void _stopListeningToTransactions() {
@@ -156,6 +386,7 @@ class TransactionProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
     _transactionSubscription?.cancel();
     _authSubscription?.cancel();
     super.dispose();

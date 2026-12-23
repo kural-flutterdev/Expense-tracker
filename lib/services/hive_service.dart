@@ -4,6 +4,9 @@ import '../models/transaction.dart';
 class HiveService {
   final Box<Transaction> transactionBox = Hive.box<Transaction>('transactions');
 
+  int get cachedTransactionCount =>
+      Hive.isBoxOpen('transactions') ? transactionBox.length : 0;
+
   Future<void> addTransaction(Transaction transaction) async {
     await transactionBox.put(transaction.id, transaction);
   }
@@ -22,6 +25,31 @@ class HiveService {
 
   Future<void> clearAll() async {
     await transactionBox.clear();
+  }
+
+  Future<void> replaceAll(List<Transaction> transactions) async {
+    await transactionBox.clear();
+    if (transactions.isNotEmpty) {
+      await transactionBox.putAll({
+        for (final tx in transactions) tx.id: tx,
+      });
+    }
+  }
+
+  Future<void> saveCachedUid(String? uid) async {
+    final box = await Hive.openBox('app_settings');
+    if (uid != null && uid.isNotEmpty) {
+      await box.put('cached_uid', uid);
+    } else {
+      await box.delete('cached_uid');
+    }
+  }
+
+  Future<String?> getCachedUid() async {
+    final box = await Hive.openBox('app_settings');
+    final val = box.get('cached_uid');
+    if (val is String && val.isNotEmpty) return val;
+    return null;
   }
 
   Future<void> saveMonthlyBudget(double budget) async {

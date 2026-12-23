@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../utilities/app_colors.dart';
+import '../utilities/transaction_provider.dart';
 import 'main_navigation_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -18,9 +20,22 @@ class _LoginScreenState extends State<LoginScreen> {
   void _loginWithGoogle() async {
     setState(() => _isLoading = true);
     final scaffoldMessenger = ScaffoldMessenger.of(context);
+    TransactionProvider? txProvider;
+    try {
+      txProvider = context.read<TransactionProvider>();
+    } catch (_) {
+      // Optional in isolated widget tests without Provider
+    }
 
     try {
       final user = await _authService.signInWithGoogle();
+      if (user != null) {
+        if (txProvider != null) {
+          await txProvider
+              .syncAfterLogin(user)
+              .timeout(const Duration(seconds: 4), onTimeout: () {});
+        }
+      }
       if (!mounted) return;
 
       if (user != null) {
@@ -74,30 +89,17 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _loginWithApple() async {
-    setState(() => _isLoading = true);
-    await _authService.signInWithAppleDemo();
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Authenticated with Apple ID (Session Saved)'),
-        duration: Duration(seconds: 2),
-      ),
-    );
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (context) => const MainNavigationScreen()),
-      (route) => false,
-    );
-    if (mounted) {
-      setState(() => _isLoading = false);
-    }
-  }
-
   void _continueAsGuest() async {
     setState(() => _isLoading = true);
+    TransactionProvider? txProvider;
+    try {
+      txProvider = context.read<TransactionProvider>();
+    } catch (_) {}
+
     await _authService.signInAsGuest();
+    if (txProvider != null) {
+      await txProvider.refreshForGuest();
+    }
     if (!mounted) return;
 
     Navigator.pushAndRemoveUntil(
@@ -288,13 +290,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                Text(
-                                  'Sign in with Google',
-                                  style: GoogleFonts.outfit(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.black87,
-                                    letterSpacing: -0.2,
+                                Flexible(
+                                  child: Text(
+                                    'Sign in with Google',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.outfit(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.black87,
+                                      letterSpacing: -0.2,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -304,48 +309,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   const SizedBox(height: 12),
 
-                  // Apple ID Secondary CTA (from Stitch Prototype)
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: OutlinedButton(
-                      onPressed: _isLoading ? null : _loginWithApple,
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: AppColor.surfaceContainerHighest,
-                        foregroundColor: AppColor.onSurface,
-                        side: BorderSide(
-                          color: AppColor.outlineVariant.withValues(alpha: 0.5),
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.apple,
-                            size: 24,
-                            color: AppColor.onSurface,
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            'Continue with Apple ID',
-                            style: GoogleFonts.outfit(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: AppColor.onSurface,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // Guest / Demo Flow Link
+                  // Guest Flow Link
                   TextButton(
                     onPressed: _continueAsGuest,
                     style: TextButton.styleFrom(

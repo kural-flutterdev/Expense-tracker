@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_service.dart';
@@ -16,11 +15,17 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-    final photoUrl = user?.photoURL;
     final authService = AuthService();
-    final name = user?.displayName ?? authService.savedUserName ?? 'Guest';
-    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'G';
+    final user = authService.currentUser;
+    final photoUrl = user?.photoURL;
+    final firebaseName = user?.displayName?.trim();
+    final savedName = authService.savedUserName?.trim();
+    final name = (firebaseName != null && firebaseName.isNotEmpty
+            ? firebaseName
+            : null) ??
+        (savedName != null && savedName.isNotEmpty ? savedName : null) ??
+        'Guest';
+    final initial = name[0].toUpperCase();
 
     return Container(
       width: size,

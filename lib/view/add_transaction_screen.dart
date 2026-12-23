@@ -39,7 +39,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   late Category _selectedCategory;
   PaymentType _selectedPaymentType = PaymentType.upi;
   bool _isScanned = false;
-  String _scanMatchPercent = 'High Confidence';
+  String _scanMatchStatus = 'OCR Extracted';
 
   @override
   void initState() {
@@ -161,12 +161,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         if (result['confidence'] != null) {
           final conf = result['confidence'];
           if (conf is double) {
-            _scanMatchPercent = conf > 0 ? '${(conf * 100).toStringAsFixed(1)}%' : 'OCR Match';
+            _scanMatchStatus =
+                conf > 0 ? '${(conf * 100).toStringAsFixed(1)}% Match' : 'OCR Extracted';
           } else if (conf is String && conf.isNotEmpty) {
-            _scanMatchPercent = conf;
+            _scanMatchStatus = conf;
           }
         } else {
-          _scanMatchPercent = 'High Confidence';
+          _scanMatchStatus = 'OCR Extracted';
         }
       });
     }
@@ -174,14 +175,23 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   Future<void> _saveTransaction() async {
     final amount = double.tryParse(_amountController.text);
-    final title = _titleController.text.trim();
+    final rawTitle = _titleController.text.trim();
+    final isIncome = _selectedType == TransactionType.income;
 
-    if (title.isEmpty || amount == null || amount <= 0) {
+    if (amount == null || amount <= 0 || (!isIncome && rawTitle.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid merchant name and amount')),
+        SnackBar(
+          content: Text(
+            isIncome
+                ? 'Please enter a valid amount'
+                : 'Please enter a valid merchant name and amount',
+          ),
+        ),
       );
       return;
     }
+
+    final title = rawTitle.isNotEmpty ? rawTitle : _selectedCategory.label;
 
     final transaction = Transaction(
       id: const Uuid().v4(),
@@ -608,7 +618,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                         ],
                                       ),
                                       Text(
-                                        '$_scanMatchPercent Match',
+                                        _scanMatchStatus,
                                         style: GoogleFonts.inter(
                                           fontSize: 10,
                                           color: AppColor.onSurfaceVariant,
@@ -643,8 +653,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                   color: AppColor.surfaceContainerHigh,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: const Icon(
-                                  Icons.storefront_rounded,
+                                child: Icon(
+                                  _selectedType == TransactionType.income
+                                      ? Icons.business_center_rounded
+                                      : Icons.storefront_rounded,
                                   color: AppColor.onSurfaceVariant,
                                   size: 20,
                                 ),
@@ -655,7 +667,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Merchant / Payee',
+                                      _selectedType == TransactionType.income
+                                          ? 'Source / Payer (Optional)'
+                                          : 'Merchant / Payee',
                                       style: GoogleFonts.inter(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w500,
@@ -670,7 +684,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                         color: AppColor.onSurface,
                                       ),
                                       decoration: InputDecoration(
-                                        hintText: 'e.g. Grocery Store, Coffee, Rent',
+                                        hintText: _selectedType == TransactionType.income
+                                            ? 'e.g. Office Salary, Client, Dividend'
+                                            : 'e.g. Grocery Store, Coffee, Rent',
                                         hintStyle: GoogleFonts.inter(
                                           fontSize: 14,
                                           color: AppColor.outline.withValues(alpha: 0.5),
@@ -853,12 +869,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
                         const SizedBox(height: 22),
 
-                        // Debit Source / Payment Method
+                        // Payment Method (Debit Source / Credit To)
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'DEBIT SOURCE',
+                              _selectedType == TransactionType.income
+                                  ? 'CREDIT TO'
+                                  : 'DEBIT SOURCE',
                               style: GoogleFonts.inter(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
@@ -884,7 +902,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             _buildPaymentTile(
                               type: PaymentType.upi,
                               title: 'UPI Handle',
-                              subtitle: 'Google Pay / phonepe@okaxis',
+                              subtitle: 'Google Pay / PhonePe / UPI',
                               icon: Icons.account_balance_wallet_rounded,
                             ),
                             const SizedBox(height: 8),
@@ -947,7 +965,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                         color: AppColor.onSurface,
                                       ),
                                       decoration: InputDecoration(
-                                        hintText: 'Client brew tasting, project alpha (#work)...',
+                                        hintText: 'Add notes or tags (optional)...',
                                         hintStyle: GoogleFonts.inter(
                                           fontSize: 13,
                                           color: AppColor.outline.withValues(alpha: 0.5),

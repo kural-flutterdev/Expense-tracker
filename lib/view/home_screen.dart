@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/transaction.dart';
@@ -19,10 +18,16 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-    final userName = user?.displayName?.split(' ').first ??
-        AuthService().savedUserName?.split(' ').first ??
+    final authService = AuthService();
+    final user = authService.currentUser;
+    final firebaseName = user?.displayName?.trim();
+    final savedName = authService.savedUserName?.trim();
+    final rawName = (firebaseName != null && firebaseName.isNotEmpty
+            ? firebaseName
+            : null) ??
+        (savedName != null && savedName.isNotEmpty ? savedName : null) ??
         'Guest';
+    final userName = rawName.split(' ').first;
 
     return Scaffold(
       backgroundColor: AppColor.background,
@@ -64,7 +69,7 @@ class HomeScreen extends StatelessWidget {
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                        child: _buildTopHeader(context, user),
+                        child: _buildTopHeader(context),
                       ),
                     ),
 
@@ -112,7 +117,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildTopHeader(BuildContext context, User? user) {
+  Widget _buildTopHeader(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -195,14 +200,16 @@ class HomeScreen extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.check_circle_outline_rounded,
+            Icon(
+              provider.isSyncing
+                  ? Icons.sync_rounded
+                  : Icons.check_circle_outline_rounded,
               color: AppColor.primary,
               size: 13,
             ),
             const SizedBox(width: 3),
             Text(
-              'Fresh account',
+              provider.isSyncing ? 'Syncing...' : 'Fresh account',
               style: GoogleFonts.inter(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
@@ -402,15 +409,19 @@ class HomeScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'TOTAL NET BALANCE',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppColor.onSurfaceVariant,
-                      letterSpacing: 0.8,
+                  Flexible(
+                    child: Text(
+                      'TOTAL NET BALANCE',
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColor.onSurfaceVariant,
+                        letterSpacing: 0.8,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   _buildTrendPill(provider),
                 ],
               ),
@@ -653,8 +664,12 @@ class HomeScreen extends StatelessWidget {
   void _showBudgetGoalsSheet(BuildContext context, TransactionProvider provider) {
     const double minBudget = 1000.0;
     const double maxBudget = 200000.0;
-    final controller = TextEditingController(text: provider.monthlyBudget.toStringAsFixed(0));
-    double sliderValue = provider.monthlyBudget.clamp(minBudget, maxBudget);
+    final controller = TextEditingController(
+      text: provider.hasMonthlyBudget ? provider.monthlyBudget.toStringAsFixed(0) : '',
+    );
+    double sliderValue = provider.hasMonthlyBudget
+        ? provider.monthlyBudget.clamp(minBudget, maxBudget)
+        : minBudget;
 
     showModalBottomSheet(
       context: context,
@@ -744,7 +759,13 @@ class HomeScreen extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              '${provider.currencySymbol}${(double.tryParse(controller.text.trim()) ?? sliderValue).toStringAsFixed(0)}',
+                              () {
+                                final parsed = double.tryParse(controller.text.trim());
+                                if (parsed != null && parsed > 0) {
+                                  return '${provider.currencySymbol}${parsed.toStringAsFixed(0)}';
+                                }
+                                return 'Not set';
+                              }(),
                               style: GoogleFonts.outfit(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
@@ -819,6 +840,12 @@ class HomeScreen extends StatelessWidget {
                     ),
                     decoration: InputDecoration(
                       labelText: 'Custom Monthly Budget (${provider.currencySymbol.trim()})',
+                      hintText: 'Enter amount',
+                      hintStyle: GoogleFonts.inter(
+                        color: AppColor.outline.withValues(alpha: 0.5),
+                        fontSize: 18,
+                        fontWeight: FontWeight.w500,
+                      ),
                       labelStyle: GoogleFonts.inter(color: AppColor.onSurfaceVariant),
                       prefixIcon: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -940,6 +967,7 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _buildBudgetWidget(BuildContext context, TransactionProvider provider) {
+    final hasBudget = provider.hasMonthlyBudget;
     final budget = provider.monthlyBudget;
     final spent = provider.thisMonthExpense;
     final ratio = provider.thisMonthBudgetRatio;
@@ -971,39 +999,48 @@ class HomeScreen extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.pie_chart_rounded,
-                      color: AppColor.primary,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Monthly Budget',
-                      style: GoogleFonts.inter(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColor.onSurface,
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.pie_chart_rounded,
+                        color: AppColor.primary,
+                        size: 18,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Monthly Budget',
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColor.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: (percent > 90
-                            ? AppColor.error
-                            : AppColor.primary)
-                        .withValues(alpha: 0.15),
+                    color: (!hasBudget
+                            ? AppColor.surfaceContainerHighest
+                            : (percent > 90 ? AppColor.error : AppColor.primary)
+                                .withValues(alpha: 0.15)),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    '$percent% used',
+                    hasBudget ? '$percent% used' : 'Not set',
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: percent > 90 ? AppColor.error : AppColor.primary,
+                      color: !hasBudget
+                          ? AppColor.onSurfaceVariant
+                          : (percent > 90 ? AppColor.error : AppColor.primary),
                     ),
                   ),
                 ),
@@ -1020,7 +1057,8 @@ class HomeScreen extends StatelessWidget {
               ),
               child: FractionallySizedBox(
                 alignment: Alignment.centerLeft,
-                widthFactor: ratio.clamp(0.01, 1.0),
+                widthFactor:
+                    hasBudget ? (ratio > 0 ? ratio.clamp(0.02, 1.0) : 0.0) : 0.0,
                 child: Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(999),
@@ -1067,10 +1105,12 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${CurrencyFormatter.format(budget)} budget',
+                  hasBudget
+                      ? '${CurrencyFormatter.format(budget)} budget'
+                      : 'Tap to set budget',
                   style: GoogleFonts.inter(
                     fontSize: 12,
-                    color: AppColor.onSurfaceVariant,
+                    color: hasBudget ? AppColor.onSurfaceVariant : AppColor.primary,
                   ),
                 ),
               ],
@@ -1085,13 +1125,16 @@ class HomeScreen extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          'Recent Transactions',
-          style: GoogleFonts.outfit(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppColor.onSurface,
-            letterSpacing: -0.2,
+        Flexible(
+          child: Text(
+            'Recent Transactions',
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.outfit(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: AppColor.onSurface,
+              letterSpacing: -0.2,
+            ),
           ),
         ),
         InkWell(
@@ -1145,6 +1188,40 @@ class HomeScreen extends StatelessWidget {
             iconColor: isIncome ? AppColor.primary : AppColor.tertiary,
           );
         },
+      );
+    }
+
+    if (provider.isSyncing) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+        decoration: BoxDecoration(
+          color: AppColor.surfaceContainer,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: AppColor.outlineVariant.withValues(alpha: 0.25),
+          ),
+        ),
+        child: Column(
+          children: [
+            const SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: AppColor.primary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Syncing your transactions...',
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                color: AppColor.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
       );
     }
 

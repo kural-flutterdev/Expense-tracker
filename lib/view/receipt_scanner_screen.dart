@@ -66,15 +66,16 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
         _isProcessing = false;
         if (res != null) {
           _scannedImagePath = res.imagePath;
-          if (res.title != null && res.title!.isNotEmpty) {
-            _detectedMerchant = res.title!;
-          }
-          if (res.amount != null && res.amount! > 0) {
-            _detectedAmount = res.amount!;
-          }
+          _detectedMerchant =
+              (res.title != null && res.title!.isNotEmpty) ? res.title! : '';
+          _detectedAmount =
+              (res.amount != null && res.amount! > 0) ? res.amount! : 0.0;
           _detectedCategory = res.category;
-          _detectedDate = DateFormat('d MMM, yyyy').format(res.date ?? DateTime.now());
-          _confidence = '99.2%';
+          _detectedDate =
+              DateFormat('d MMM, yyyy').format(res.date ?? DateTime.now());
+          _confidence = (_detectedAmount > 0 || _detectedMerchant.isNotEmpty)
+              ? 'OCR Extracted'
+              : 'No Text Found';
         }
       });
     }
@@ -290,7 +291,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
                                             borderRadius: BorderRadius.circular(4),
                                           ),
                                           child: Text(
-                                            '99%',
+                                            'DETECTED',
                                             style: GoogleFonts.inter(
                                               fontSize: 9,
                                               fontWeight: FontWeight.w800,
@@ -368,7 +369,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(
-                                    'OCR 60FPS',
+                                    'ML KIT OCR',
                                     style: GoogleFonts.inter(
                                       fontSize: 10,
                                       color: AppColor.onSurfaceVariant,
@@ -431,7 +432,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(
-                                    _confidence.isNotEmpty ? 'Confidence ($_confidence)' : 'AI Vision Standby',
+                                    _confidence.isNotEmpty ? _confidence : 'AI Vision Standby',
                                     style: GoogleFonts.inter(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w600,

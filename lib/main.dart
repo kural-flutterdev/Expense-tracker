@@ -39,7 +39,10 @@ void main() async {
     runApp(
       MultiProvider(
         providers: [
-          ChangeNotifierProvider(create: (context) => TransactionProvider()),
+          ChangeNotifierProvider(
+            create: (context) => TransactionProvider(),
+            lazy: false,
+          ),
           ChangeNotifierProvider(create: (context) => ThemeProvider()),
         ],
         child: const MyApp(),
@@ -92,6 +95,8 @@ class _AuthWrapperState extends State<AuthWrapper> {
   }
 
   Future<void> _checkInitialAuth() async {
+    await _authService.clearLegacyDemoSession();
+
     // 1. Check if user already has an active session (Guest or Firebase)
     bool hasSession = _authService.isSessionActive;
 

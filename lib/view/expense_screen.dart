@@ -184,7 +184,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                                             ],
                                           ),
                                           Text(
-                                            '-${provider.currencySymbol}${totalForDay.abs().toStringAsFixed(2)}',
+                                            '${totalForDay > 0 ? '-' : (totalForDay < 0 ? '+' : '')}${provider.currencySymbol}${totalForDay.abs().toStringAsFixed(2)}',
                                             style: GoogleFonts.inter(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w700,
@@ -448,8 +448,47 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   Widget _buildAggregateSummary(TransactionProvider provider) {
     final now = DateTime.now();
     final monthName = DateFormat('MMMM').format(now);
-    final count = provider.transactions.length;
-    final spent = provider.totalExpense;
+    final thisMonthStart = DateTime(now.year, now.month, 1);
+    final thisMonthEnd = DateTime(now.year, now.month + 1, 1);
+    final lastMonthStart = DateTime(now.year, now.month - 1, 1);
+    final lastMonthEnd = DateTime(now.year, now.month, 1);
+
+    final thisMonthTxns = provider.transactions
+        .where((tx) =>
+            !tx.date.isBefore(thisMonthStart) && tx.date.isBefore(thisMonthEnd))
+        .toList();
+    final count = thisMonthTxns.length;
+    final spent = provider.thisMonthExpense;
+    final lastMonthSpent = provider
+        .getExpensesForTimeframe(
+          startDate: lastMonthStart,
+          endDate: lastMonthEnd,
+        )
+        .fold<double>(0.0, (s, t) => s + t.amount);
+    final lastMonthName = DateFormat('MMM').format(lastMonthStart);
+
+    final IconData trendIcon;
+    final Color trendColor;
+    final String trendLabel;
+
+    if (lastMonthSpent > 0) {
+      final changePct = ((spent - lastMonthSpent) / lastMonthSpent) * 100;
+      final isUp = changePct > 0;
+      trendIcon = changePct == 0
+          ? Icons.trending_flat_rounded
+          : (isUp ? Icons.north_east_rounded : Icons.south_east_rounded);
+      trendColor = isUp ? AppColor.tertiary : AppColor.primary;
+      trendLabel =
+          '${changePct > 0 ? '+' : ''}${changePct.toStringAsFixed(0)}% vs $lastMonthName';
+    } else if (thisMonthTxns.isNotEmpty) {
+      trendIcon = Icons.auto_awesome_rounded;
+      trendColor = AppColor.primary;
+      trendLabel = '${DateFormat('MMM').format(now)} active';
+    } else {
+      trendIcon = Icons.info_outline_rounded;
+      trendColor = AppColor.onSurfaceVariant;
+      trendLabel = 'No activity';
+    }
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -519,7 +558,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  '$count Txns',
+                  '$count ${count == 1 ? 'Txn' : 'Txns'}',
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -530,14 +569,14 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
               const SizedBox(height: 4),
               Row(
                 children: [
-                  const Icon(Icons.south_east_rounded, color: AppColor.primary, size: 12),
+                  Icon(trendIcon, color: trendColor, size: 12),
                   const SizedBox(width: 2),
                   Text(
-                    '-12% vs Sep',
+                    trendLabel,
                     style: GoogleFonts.inter(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
-                      color: AppColor.primary,
+                      color: trendColor,
                     ),
                   ),
                 ],

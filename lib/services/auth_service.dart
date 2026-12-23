@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import '../models/transaction.dart';
 
 class AuthService {
   static const String authBoxName = 'auth_box';
@@ -38,6 +39,9 @@ class AuthService {
     }
     final box = _boxSync;
     if (box != null) {
+      if (box.get('login_provider') == 'apple') {
+        return false;
+      }
       return box.get('is_logged_in', defaultValue: false) == true;
     }
     return false;
@@ -88,9 +92,38 @@ class AuthService {
     await box.put('is_logged_in', true);
     await box.put('is_guest', isGuest);
     await box.put('login_provider', provider);
-    if (name != null) await box.put('user_name', name);
-    if (email != null) await box.put('user_email', email);
-    if (uid != null) await box.put('user_id', uid);
+    if (name != null) {
+      await box.put('user_name', name);
+    } else {
+      await box.delete('user_name');
+    }
+    if (email != null) {
+      await box.put('user_email', email);
+    } else {
+      await box.delete('user_email');
+    }
+    if (uid != null) {
+      await box.put('user_id', uid);
+    } else {
+      await box.delete('user_id');
+    }
+  }
+
+  /// Removes legacy demo auth entries (such as Apple demo or dummy guest email)
+  /// without affecting user transactions.
+  Future<void> clearLegacyDemoSession() async {
+    try {
+      final box = await _getBox();
+      if (box.get('login_provider') == 'apple') {
+        await box.clear();
+        return;
+      }
+      if (box.get('user_email') == 'guest@expensetrace.local') {
+        await box.delete('user_email');
+      }
+    } catch (e) {
+      debugPrint("Error clearing legacy demo session: $e");
+    }
   }
 
   /// Signs in as guest and saves session state across app restarts.
@@ -106,17 +139,6 @@ class AuthService {
       isGuest: true,
       provider: 'guest',
       name: 'Guest User',
-      email: 'guest@expensetrace.local',
-    );
-  }
-
-  /// Signs in with Apple demo session and saves session state.
-  Future<void> signInWithAppleDemo() async {
-    await saveSession(
-      isGuest: true,
-      provider: 'apple',
-      name: 'Apple User',
-      email: 'user@icloud.com',
     );
   }
 
@@ -209,11 +231,27 @@ class AuthService {
 
   /// Fully clears session state from both persistent storage and Firebase.
   Future<void> signOut() async {
+    final wasGuest = isGuestSession;
+
     try {
       final box = await _getBox();
       await box.clear();
     } catch (e) {
       debugPrint("Error clearing auth box: $e");
+    }
+
+    if (!wasGuest) {
+      try {
+        if (Hive.isBoxOpen('transactions')) {
+          await Hive.box<Transaction>('transactions').clear();
+        }
+        final settingsBox = Hive.isBoxOpen('app_settings')
+            ? Hive.box('app_settings')
+            : await Hive.openBox('app_settings');
+        await settingsBox.delete('cached_uid');
+      } catch (e) {
+        debugPrint("Error clearing cached cloud transactions: $e");
+      }
     }
 
     try {
