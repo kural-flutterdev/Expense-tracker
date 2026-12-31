@@ -1,12 +1,14 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
+import '../services/hive_service.dart';
 import '../utilities/app_colors.dart';
+import '../utilities/app_theme.dart';
 import '../utilities/currency_formatter.dart';
 import '../utilities/export_helper.dart';
+import '../utilities/theme_provider.dart';
 import '../utilities/transaction_provider.dart';
 import '../widgets/safe_delete_dialog.dart';
 import '../widgets/user_avatar.dart';
@@ -24,9 +26,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static const Duration _tapResetWindow = Duration(seconds: 3);
 
   final _authService = AuthService();
+  final _hiveService = HiveService();
   bool _isOledTheme = true;
   int _footerTapCount = 0;
   DateTime? _lastFooterTapAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadThemePreference();
+  }
+
+  Future<void> _loadThemePreference() async {
+    try {
+      final saved = await _hiveService.getOledTheme();
+      if (saved != null && mounted) {
+        setState(() => _isOledTheme = saved);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _toggleOledTheme(bool val) async {
+    setState(() => _isOledTheme = val);
+    try {
+      await context.read<ThemeProvider>().setOledTheme(val);
+    } catch (_) {
+      try {
+        await _hiveService.saveOledTheme(val);
+      } catch (_) {}
+    }
+  }
 
   void _signOut() async {
     await _authService.signOut();
@@ -57,7 +86,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             (isGuest ? 'Local Storage Only' : 'No email linked');
 
     return Scaffold(
-      backgroundColor: AppColor.background,
+      backgroundColor: AppTheme.canvasColor(context),
       body: Stack(
         children: [
           // Ambient Glow Field
@@ -88,7 +117,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
 
-                    SliverToBoxAdapter(
+                    SliverFillRemaining(
+                      hasScrollBody: false,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: Column(
@@ -98,16 +128,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             _buildProfileHeader(isGuest, displayName, email),
                             const SizedBox(height: 24),
 
-                            // Total Spend vs Income Overview Card
-                            _buildSpendVsIncomeCard(provider),
-                            const SizedBox(height: 24),
-
                             // Core Actions & System Settings Group
                             _buildPreferencesGroup(context, provider),
                             const SizedBox(height: 24),
 
+                            const Spacer(),
                             _buildFooter(context, provider),
-                            const SizedBox(height: 120), // Spacing for floating navbar
+                            SizedBox(
+                              height: MediaQuery.paddingOf(context).bottom + 12,
+                            ),
                           ],
                         ),
                       ),
@@ -126,32 +155,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: AppColor.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColor.outlineVariant.withValues(alpha: 0.5)),
+        Expanded(
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColor.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColor.outlineVariant.withValues(alpha: 0.5)),
+                ),
+                child: const Center(
+                  child: Icon(Icons.person_rounded, color: AppColor.primary, size: 20),
+                ),
               ),
-              child: const Center(
-                child: Icon(Icons.person_rounded, color: AppColor.primary, size: 20),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  'Financial Profile',
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: AppColor.onSurface,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              'Financial Profile',
-              style: GoogleFonts.outfit(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppColor.onSurface,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
         Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
               icon: const Icon(Icons.logout_rounded, color: AppColor.onSurfaceVariant),
@@ -302,334 +337,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildSpendVsIncomeCard(TransactionProvider provider) {
-    final totalIncome = provider.totalIncome;
-    final totalSpent = provider.totalExpense;
-    final remaining = totalIncome - totalSpent;
-    final hasIncome = totalIncome > 0;
-    final hasData = totalIncome > 0 || totalSpent > 0;
-
-    final double rawSpentRatio = hasIncome
-        ? (totalSpent / totalIncome)
-        : (totalSpent > 0 ? 1.0 : 0.0);
-    final int spentPct = hasIncome
-        ? ((totalSpent / totalIncome) * 100).round()
-        : (totalSpent > 0 ? 100 : 0);
-    final double gaugeProgress = rawSpentRatio.clamp(0.0, 1.0);
-    final bool isOverSpent = hasIncome ? totalSpent > totalIncome : totalSpent > 0;
-
-    final String statusLabel;
-    final Color statusColor;
-    if (!hasData) {
-      statusLabel = 'No Activity';
-      statusColor = AppColor.onSurfaceVariant;
-    } else if (isOverSpent) {
-      statusLabel = 'Over Income';
-      statusColor = AppColor.error;
-    } else if (rawSpentRatio >= 0.85) {
-      statusLabel = 'High Spend';
-      statusColor = AppColor.tertiaryContainer;
-    } else if (rawSpentRatio >= 0.60) {
-      statusLabel = 'Moderate';
-      statusColor = AppColor.tertiary;
-    } else {
-      statusLabel = 'On Track';
-      statusColor = AppColor.primary;
-    }
-
-    final totalIncomeStr = CurrencyFormatter.format(totalIncome);
-    final totalSpentStr = CurrencyFormatter.format(totalSpent);
-    final remainingStr = CurrencyFormatter.format(remaining.abs());
-
-    final List<Color> gaugeColors = isOverSpent
-        ? const [AppColor.error, AppColor.tertiaryContainer, AppColor.error]
-        : const [AppColor.tertiary, AppColor.tertiaryContainer, AppColor.primary];
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColor.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColor.outlineVariant.withValues(alpha: 0.35)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.5),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: AppColor.primary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.pie_chart_rounded,
-                        color: AppColor.primary,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'SPENDING VS INCOME',
-                            style: GoogleFonts.inter(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: AppColor.onSurfaceVariant,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                          Text(
-                            'Total Spend & Income',
-                            style: GoogleFonts.outfit(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: AppColor.onSurface,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  statusLabel,
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: statusColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 18),
-
-          // Gauge Ring + Spent of Total Income Breakdown
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            decoration: BoxDecoration(
-              color: AppColor.surfaceContainer.withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColor.outlineVariant.withValues(alpha: 0.2)),
-            ),
-            child: Row(
-              children: [
-                // Circular Spend-of-Income Gauge
-                SizedBox(
-                  width: 100,
-                  height: 100,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      CustomPaint(
-                        size: const Size(100, 100),
-                        painter: _CircularGaugePainter(
-                          progress: gaugeProgress,
-                          trackColor: hasIncome
-                              ? AppColor.primary.withValues(alpha: 0.2)
-                              : AppColor.surfaceContainerHighest.withValues(alpha: 0.5),
-                          gradientColors: gaugeColors,
-                          strokeWidth: 8.0,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                '$spentPct%',
-                                style: GoogleFonts.outfit(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColor.onSurface,
-                                  height: 1.0,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              !hasIncome && totalSpent > 0 ? 'NO INCOME' : 'SPENT',
-                              style: GoogleFonts.inter(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                color: isOverSpent ? AppColor.error : AppColor.tertiary,
-                                letterSpacing: 0.6,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(width: 16),
-
-                // Right Breakdown
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'TOTAL SPENT',
-                        style: GoogleFonts.inter(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: AppColor.onSurfaceVariant,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          totalSpentStr,
-                          style: GoogleFonts.outfit(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w700,
-                            color: isOverSpent ? AppColor.error : AppColor.tertiary,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        'of $totalIncomeStr income',
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          color: AppColor.onSurfaceVariant,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: (remaining >= 0 ? AppColor.primary : AppColor.error)
-                              .withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              remaining >= 0
-                                  ? Icons.account_balance_wallet_rounded
-                                  : Icons.warning_amber_rounded,
-                              color: remaining >= 0 ? AppColor.primary : AppColor.error,
-                              size: 13,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                !hasData
-                                    ? 'Add transactions to track'
-                                    : (remaining >= 0
-                                        ? '$remainingStr left'
-                                        : '$remainingStr over'),
-                                style: GoogleFonts.inter(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: remaining >= 0 ? AppColor.primary : AppColor.error,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 14),
-
-          // Key Stats Row Trio: Total Income | Total Spent | Remaining / Overspent
-          Row(
-            children: [
-              _buildTrioStat('Total Income', totalIncomeStr, AppColor.primary),
-              const SizedBox(width: 8),
-              _buildTrioStat('Total Spent', totalSpentStr, AppColor.tertiary),
-              const SizedBox(width: 8),
-              _buildTrioStat(
-                remaining >= 0 ? 'Remaining' : 'Overspent',
-                remainingStr,
-                remaining >= 0 ? AppColor.secondary : AppColor.error,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTrioStat(String title, String val, Color valColor) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-        decoration: BoxDecoration(
-          color: AppColor.surfaceContainerLowest.withValues(alpha: 0.7),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          children: [
-            Text(
-              title,
-              style: GoogleFonts.inter(
-                fontSize: 10,
-                color: AppColor.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              val,
-              style: GoogleFonts.outfit(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: valColor,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildPreferencesGroup(BuildContext context, TransactionProvider provider) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -674,11 +381,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           icon: Icons.dark_mode_rounded,
           iconColor: AppColor.secondary,
           title: 'Appearance & Theme',
-          subtitle: _isOledTheme ? 'OLED Pitch Black (Active)' : 'Default Dark',
+          subtitle: _isOledTheme ? 'OLED Pitch Black (Active)' : 'Obsidian Dark (Active)',
           trailing: Switch(
             value: _isOledTheme,
             activeThumbColor: AppColor.primary,
-            onChanged: (val) => setState(() => _isOledTheme = val),
+            onChanged: _toggleOledTheme,
           ),
         ),
         const SizedBox(height: 8),
@@ -691,6 +398,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
           subtitle: provider.currency.displaySubtitle,
           onTap: () => _showCurrencyPickerSheet(context, provider),
           trailing: const Icon(Icons.chevron_right_rounded, color: AppColor.outline, size: 20),
+        ),
+        const SizedBox(height: 8),
+
+        // Tile 4: On-Device Receipt Auto-Categorize
+        _buildSettingTile(
+          icon: Icons.document_scanner_rounded,
+          iconColor: AppColor.primary,
+          title: 'Receipt Auto-Categorize',
+          subtitle: provider.isAiAutoCategorizeEnabled
+              ? 'On-device ML Kit classification active'
+              : 'Manual category selection on scanned bills',
+          trailing: Switch(
+            value: provider.isAiAutoCategorizeEnabled,
+            activeThumbColor: AppColor.primary,
+            onChanged: (val) => provider.setAiAutoCategorizeEnabled(val),
+          ),
         ),
       ],
     );
@@ -743,25 +466,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Currency & Region',
-                            style: GoogleFonts.outfit(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: AppColor.onSurface,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Currency & Region',
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.outfit(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: AppColor.onSurface,
+                              ),
                             ),
-                          ),
-                          Text(
-                            'Select your preferred display currency',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              color: AppColor.onSurfaceVariant,
+                            Text(
+                              'Select your preferred display currency',
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                color: AppColor.onSurfaceVariant,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -775,11 +502,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         final item = CurrencyFormatter.supportedCurrencies[index];
                         final isSelected = item.code == provider.currencyCode;
                         return InkWell(
-                          onTap: () async {
-                            await provider.setCurrency(item.code);
-                            if (sheetContext.mounted) {
-                              Navigator.pop(sheetContext);
-                            }
+                          onTap: () {
+                            Navigator.pop(sheetContext);
+                            provider.setCurrency(item.code);
                           },
                           borderRadius: BorderRadius.circular(14),
                           child: Container(
@@ -1341,85 +1066,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildFooter(BuildContext context, TransactionProvider provider) {
-    return InkWell(
-      onTap: () => _handleFooterTap(context, provider),
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.verified_user_rounded, color: AppColor.primary, size: 14),
-            const SizedBox(width: 6),
-            Text(
-              'Expense Trace v1.0.0',
-              style: GoogleFonts.inter(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: AppColor.onSurfaceVariant,
-              ),
-            ),
-          ],
+    return TextButton(
+      onPressed: () => _handleFooterTap(context, provider),
+      style: const ButtonStyle(
+        overlayColor: WidgetStatePropertyAll(Colors.transparent),
+        splashFactory: NoSplash.splashFactory,
+        backgroundColor: WidgetStatePropertyAll(Colors.transparent),
+        shadowColor: WidgetStatePropertyAll(Colors.transparent),
+        surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
+        foregroundColor: WidgetStatePropertyAll(AppColor.onSurfaceVariant),
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(vertical: 6, horizontal: 12),
         ),
+        minimumSize: WidgetStatePropertyAll(Size.zero),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        animationDuration: Duration.zero,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.verified_user_rounded, color: AppColor.primary, size: 14),
+          const SizedBox(width: 6),
+          Text(
+            'Expense Trace v1.0.0',
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: AppColor.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
-  }
-}
-
-class _CircularGaugePainter extends CustomPainter {
-  final double progress;
-  final Color trackColor;
-  final List<Color> gradientColors;
-  final double strokeWidth;
-
-  const _CircularGaugePainter({
-    required this.progress,
-    required this.trackColor,
-    required this.gradientColors,
-    this.strokeWidth = 8.0,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = (size.width - strokeWidth) / 2;
-
-    // 1. Background Track with rounded caps
-    final trackPaint = Paint()
-      ..color = trackColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawCircle(center, radius, trackPaint);
-
-    // 2. Glowing Gradient Arc
-    if (progress > 0) {
-      final rect = Rect.fromCircle(center: center, radius: radius);
-      final arcPaint = Paint()
-        ..shader = SweepGradient(
-          startAngle: 0.0,
-          endAngle: 2 * math.pi,
-          colors: gradientColors,
-          transform: const GradientRotation(-math.pi / 2),
-        ).createShader(rect)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
-        ..strokeCap = StrokeCap.round;
-
-      const startAngle = -math.pi / 2;
-      final sweepAngle = 2 * math.pi * progress.clamp(0.01, 1.0);
-
-      canvas.drawArc(rect, startAngle, sweepAngle, false, arcPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _CircularGaugePainter oldDelegate) {
-    return oldDelegate.progress != progress ||
-        oldDelegate.trackColor != trackColor ||
-        oldDelegate.strokeWidth != strokeWidth ||
-        oldDelegate.gradientColors != gradientColors;
   }
 }

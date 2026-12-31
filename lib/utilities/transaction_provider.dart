@@ -8,7 +8,52 @@ import 'package:expense_trace/utilities/currency_formatter.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../models/transaction.dart';
+import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
+
+class MonthlyPulseData {
+  final DateTime currentMonth;
+  final DateTime previousMonth;
+  final double thisMonthSpent;
+  final double lastMonthSpent;
+  final int thisMonthCount;
+  final int lastMonthCount;
+  final double dailyAverage;
+  final int elapsedDays;
+  final double? changePercent;
+  final String? topCategory;
+  final double topCategoryAmount;
+  final int topCategorySharePercent;
+
+  const MonthlyPulseData({
+    required this.currentMonth,
+    required this.previousMonth,
+    required this.thisMonthSpent,
+    required this.lastMonthSpent,
+    required this.thisMonthCount,
+    required this.lastMonthCount,
+    required this.dailyAverage,
+    required this.elapsedDays,
+    required this.changePercent,
+    required this.topCategory,
+    required this.topCategoryAmount,
+    required this.topCategorySharePercent,
+  });
+
+  double get delta => thisMonthSpent - lastMonthSpent;
+}
+
+class MonthlySpendPoint {
+  final DateTime month;
+  final double totalSpent;
+  final int transactionCount;
+
+  const MonthlySpendPoint({
+    required this.month,
+    required this.totalSpent,
+    required this.transactionCount,
+  });
+}
 
 class TransactionProvider extends ChangeNotifier {
   final _firestoreService = FirestoreService();
@@ -79,7 +124,8 @@ class TransactionProvider extends ChangeNotifier {
       // Firebase not initialized in headless unit tests
     }
 
-    if (currentUser != null) {
+    final isGuest = AuthService().isGuestSession;
+    if (currentUser != null && !currentUser.isAnonymous && !isGuest) {
       _activeUid = currentUser.uid;
       await _loadHiveTransactionsIfMatchingUid(currentUser.uid);
       _startListeningToTransactions(currentUser);
@@ -93,7 +139,7 @@ class TransactionProvider extends ChangeNotifier {
     try {
       _authSubscription =
           FirebaseAuth.instance.authStateChanges().listen((user) {
-        if (user != null) {
+        if (user != null && !user.isAnonymous && !AuthService().isGuestSession) {
           if (_activeUid != user.uid || _transactionSubscription == null) {
             _startListeningToTransactions(user);
           }
@@ -299,8 +345,33 @@ class TransactionProvider extends ChangeNotifier {
   }
 
   /// Explicitly refreshes transactions after login so the dashboard reflects
-  /// the authenticated user's cloud records immediately.
+  /// the authenticated user's cloud records immediately, migrating local Guest
+  /// records (when cached_uid is unset) without breaching per-UID isolation.
   Future<void> syncAfterLogin(User user) async {
+    if (user.isAnonymous) {
+      await refreshForGuest();
+      return;
+    }
+
+    try {
+      final cachedUid = await _hiveService.getCachedUid();
+      if (cachedUid == null) {
+        final localTxns = (await _hiveService.getTransactions())
+            .where((tx) => !tx.id.startsWith('seed_'))
+            .toList();
+        if (localTxns.isNotEmpty) {
+          for (final tx in localTxns) {
+            await _firestoreService
+                .addTransaction(tx)
+                .timeout(const Duration(milliseconds: 800), onTimeout: () {});
+          }
+          await _hiveService.saveCachedUid(user.uid);
+        }
+      }
+    } catch (e) {
+      debugPrint('Guest-to-cloud migration error: $e');
+    }
+
     if (_activeUid != user.uid || _transactionSubscription == null) {
       _startListeningToTransactions(user);
     }
@@ -354,7 +425,7 @@ class TransactionProvider extends ChangeNotifier {
     } catch (_) {
       // Firebase not initialized in headless unit tests
     }
-    if (user != null) {
+    if (user != null && !user.isAnonymous && !AuthService().isGuestSession) {
       _hasFirestoreData = false;
       _isSyncing = true;
       notifyListeners();
@@ -432,7 +503,9 @@ class TransactionProvider extends ChangeNotifier {
 
     await _hiveService.addTransaction(transaction);
     try {
-      await _firestoreService.addTransaction(transaction);
+      await _firestoreService
+          .addTransaction(transaction)
+          .timeout(const Duration(milliseconds: 600), onTimeout: () {});
     } catch (e) {
       debugPrint('Firestore sync add error: $e');
     }
@@ -447,23 +520,25 @@ class TransactionProvider extends ChangeNotifier {
     }
     await _hiveService.deleteTransaction(id);
     try {
-      await _firestoreService.deleteTransaction(id);
+      await _firestoreService
+          .deleteTransaction(id)
+          .timeout(const Duration(milliseconds: 600), onTimeout: () {});
     } catch (e) {
       debugPrint('Firestore sync delete error: $e');
     }
   }
 
   Future<void> restoreTransaction(Transaction transaction) async {
+    _transactions.removeWhere((t) => t.id == transaction.id);
     _transactions.insert(0, transaction);
     _transactions.sort((a, b) => b.date.compareTo(a.date));
     notifyListeners();
 
     await _hiveService.addTransaction(transaction);
     try {
-      await _firestoreService.restoreTransaction(
-        transaction.id,
-        transaction.toMap(),
-      );
+      await _firestoreService
+          .restoreTransaction(transaction.id, transaction.toMap())
+          .timeout(const Duration(milliseconds: 600), onTimeout: () {});
     } catch (e) {
       debugPrint('Firestore sync restore error: $e');
     }
@@ -501,7 +576,9 @@ class TransactionProvider extends ChangeNotifier {
 
     await _hiveService.clearAll();
     try {
-      await _firestoreService.deleteAllTransactions();
+      await _firestoreService
+          .deleteAllTransactions()
+          .timeout(const Duration(milliseconds: 800), onTimeout: () {});
     } catch (e) {
       debugPrint('Firestore sync deleteAll error: $e');
     }
@@ -509,14 +586,17 @@ class TransactionProvider extends ChangeNotifier {
 
   Future<void> undoDeleteAllTransactions() async {
     if (_backupTransactions.isNotEmpty) {
-      _transactions = List<Transaction>.from(_backupTransactions);
+      _transactions = List<Transaction>.from(_backupTransactions)
+        ..sort((a, b) => b.date.compareTo(a.date));
       notifyListeners();
 
       for (var tx in _transactions) {
         await _hiveService.addTransaction(tx);
       }
       try {
-        await _firestoreService.undoDeleteAllTransactions();
+        await _firestoreService
+            .undoDeleteAllTransactions()
+            .timeout(const Duration(milliseconds: 800), onTimeout: () {});
       } catch (e) {
         debugPrint('Firestore sync undoDeleteAll error: $e');
       }
@@ -532,6 +612,109 @@ class TransactionProvider extends ChangeNotifier {
       if (endDate != null && !tx.date.isBefore(endDate)) return false;
       return true;
     }).toList();
+  }
+
+  /// Computes Month-over-Month spending comparison metrics for [referenceDate]
+  /// (defaults to `DateTime.now()`).
+  MonthlyPulseData getMonthlySpendingPulse({DateTime? referenceDate}) {
+    final now = referenceDate ?? DateTime.now();
+    final currentMonthStart = DateTime(now.year, now.month, 1);
+    final currentMonthEnd = DateTime(now.year, now.month + 1, 1);
+    final previousMonthStart = DateTime(now.year, now.month - 1, 1);
+
+    final thisMonthTxns = getExpensesForTimeframe(
+      startDate: currentMonthStart,
+      endDate: currentMonthEnd,
+    );
+    final lastMonthTxns = getExpensesForTimeframe(
+      startDate: previousMonthStart,
+      endDate: currentMonthStart,
+    );
+
+    final thisMonthSpent =
+        thisMonthTxns.fold<double>(0.0, (sum, tx) => sum + tx.amount);
+    final lastMonthSpent =
+        lastMonthTxns.fold<double>(0.0, (sum, tx) => sum + tx.amount);
+
+    final elapsedDays = now.day.clamp(1, 31);
+    final dailyAverage = thisMonthSpent / elapsedDays;
+    final double? changePercent = lastMonthSpent > 0
+        ? ((thisMonthSpent - lastMonthSpent) / lastMonthSpent) * 100.0
+        : null;
+
+    final categoryTotals = <String, double>{};
+    for (final tx in thisMonthTxns) {
+      final rawLabel = tx.categoryLabel.trim();
+      final label = rawLabel.isEmpty ? 'Others' : rawLabel;
+      categoryTotals[label] = (categoryTotals[label] ?? 0.0) + tx.amount;
+    }
+
+    String? topCategory;
+    double topCategoryAmount = 0.0;
+    int topCategorySharePercent = 0;
+
+    if (categoryTotals.isNotEmpty && thisMonthSpent > 0) {
+      final sortedCategories = categoryTotals.entries.toList()
+        ..sort((a, b) {
+          final byAmount = b.value.compareTo(a.value);
+          return byAmount != 0 ? byAmount : a.key.compareTo(b.key);
+        });
+      final topEntry = sortedCategories.first;
+      topCategory = topEntry.key;
+      topCategoryAmount = topEntry.value;
+      topCategorySharePercent =
+          ((topCategoryAmount / thisMonthSpent) * 100).round().clamp(0, 100);
+    }
+
+    return MonthlyPulseData(
+      currentMonth: currentMonthStart,
+      previousMonth: previousMonthStart,
+      thisMonthSpent: thisMonthSpent,
+      lastMonthSpent: lastMonthSpent,
+      thisMonthCount: thisMonthTxns.length,
+      lastMonthCount: lastMonthTxns.length,
+      dailyAverage: dailyAverage,
+      elapsedDays: elapsedDays,
+      changePercent: changePercent,
+      topCategory: topCategory,
+      topCategoryAmount: topCategoryAmount,
+      topCategorySharePercent: topCategorySharePercent,
+    );
+  }
+
+  /// Returns monthly expense totals for the last [monthCount] calendar months
+  /// ending at [referenceDate] (defaults to `DateTime.now()`), ordered oldest to newest.
+  List<MonthlySpendPoint> getMonthlySpendingHistory({
+    int monthCount = 6,
+    DateTime? referenceDate,
+  }) {
+    final now = referenceDate ?? DateTime.now();
+    final safeCount = monthCount.clamp(1, 24);
+    final windowStart = DateTime(now.year, now.month - safeCount + 1, 1);
+    final windowEnd = DateTime(now.year, now.month + 1, 1);
+
+    final totals = <DateTime, double>{};
+    final counts = <DateTime, int>{};
+
+    for (final tx in _transactions) {
+      if (tx.type != TransactionType.expense) continue;
+      if (tx.date.isBefore(windowStart) || !tx.date.isBefore(windowEnd)) {
+        continue;
+      }
+      final key = DateTime(tx.date.year, tx.date.month, 1);
+      totals[key] = (totals[key] ?? 0.0) + tx.amount;
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+
+    return List<MonthlySpendPoint>.generate(safeCount, (index) {
+      final offset = safeCount - 1 - index;
+      final month = DateTime(now.year, now.month - offset, 1);
+      return MonthlySpendPoint(
+        month: month,
+        totalSpent: totals[month] ?? 0.0,
+        transactionCount: counts[month] ?? 0,
+      );
+    });
   }
 
   /// Calculates dynamic breakdown for the 5-pillar distribution chart within an optional date range

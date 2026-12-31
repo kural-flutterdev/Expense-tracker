@@ -183,5 +183,20 @@ class AppTheme {
     );
   }
 
+  static ThemeData get oledTheme => darkTheme.copyWith(
+        scaffoldBackgroundColor: const Color(0xFF000000),
+        colorScheme: darkTheme.colorScheme.copyWith(
+          surface: const Color(0xFF000000),
+        ),
+      );
+
+  static Color canvasColor(BuildContext context) {
+    final theme = Theme.of(context);
+    if (theme.brightness == Brightness.dark) {
+      return theme.scaffoldBackgroundColor;
+    }
+    return AppColor.background;
+  }
+
   static ThemeData get lightTheme => darkTheme; // Defaulting to Stitch Dark Mode
 }

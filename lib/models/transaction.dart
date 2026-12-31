@@ -31,6 +31,9 @@ class Transaction extends HiveObject {
   @HiveField(7)
   final DateTime? deletedAt;
 
+  @HiveField(8)
+  final String? notes;
+
   Transaction({
     required this.id,
     required this.title,
@@ -39,6 +42,7 @@ class Transaction extends HiveObject {
     required this.categoryLabel,
     this.type = TransactionType.expense,
     this.deletedAt,
+    this.notes,
     DateTime? date,
   }) : date = date ?? DateTime.now();
 
@@ -55,11 +59,13 @@ class Transaction extends HiveObject {
       'paymentType': paymentType.name,
       'type': type.name,
       'deletedAt': deletedAt?.toIso8601String(),
+      if (notes != null && notes!.trim().isNotEmpty) 'notes': notes!.trim(),
     };
   }
 
   factory Transaction.fromMap(Map<String, dynamic> data, {String? docId}) {
     final rawId = (data['id'] as String?)?.trim();
+    final rawNotes = (data['notes'] as String?)?.trim();
     return Transaction(
       id: (rawId != null && rawId.isNotEmpty) ? rawId : (docId ?? ''),
       title: data['title'] ?? 'Untitled',
@@ -75,6 +81,7 @@ class Transaction extends HiveObject {
         orElse: () => TransactionType.expense,
       ),
       deletedAt: _parseDateTime(data['deletedAt']),
+      notes: (rawNotes != null && rawNotes.isNotEmpty) ? rawNotes : null,
     );
   }
 

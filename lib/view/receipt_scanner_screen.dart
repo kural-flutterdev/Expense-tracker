@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
@@ -6,11 +7,14 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../services/ocr_service.dart';
 import '../utilities/app_colors.dart';
+import '../utilities/app_theme.dart';
 import '../utilities/transaction_provider.dart';
 import 'add_transaction_screen.dart';
 
 class ReceiptScannerScreen extends StatefulWidget {
-  const ReceiptScannerScreen({super.key});
+  final bool returnResult;
+
+  const ReceiptScannerScreen({super.key, this.returnResult = false});
 
   @override
   State<ReceiptScannerScreen> createState() => _ReceiptScannerScreenState();
@@ -29,6 +33,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
   String _detectedMerchant = '';
   String _detectedCategory = 'Others';
   String _detectedDate = '';
+  DateTime? _detectedDateTime;
   double _detectedAmount = 0.0;
   String _confidence = '';
   String? _scannedImagePath;
@@ -71,29 +76,40 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
           _detectedAmount =
               (res.amount != null && res.amount! > 0) ? res.amount! : 0.0;
           _detectedCategory = res.category;
-          _detectedDate =
-              DateFormat('d MMM, yyyy').format(res.date ?? DateTime.now());
+          _detectedDateTime = res.date ?? DateTime.now();
+          _detectedDate = DateFormat('d MMM, yyyy').format(_detectedDateTime!);
           _confidence = (_detectedAmount > 0 || _detectedMerchant.isNotEmpty)
               ? 'OCR Extracted'
               : 'No Text Found';
         }
       });
+
+      if (res == null && _ocrService.lastError != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_ocrService.lastError!)),
+        );
+      } else if (res != null && _detectedAmount <= 0 && _detectedMerchant.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No amount or merchant detected. Try a clearer receipt image.'),
+          ),
+        );
+      }
     }
   }
 
   void _confirmAndAutoFill() {
     if (_detectedAmount <= 0 && _detectedMerchant.isEmpty) return;
 
-    // If opened from AddTransactionScreen as a dialog, pop back with data
-    if (Navigator.canPop(context)) {
+    if (widget.returnResult && Navigator.canPop(context)) {
       Navigator.pop(context, {
         'title': _detectedMerchant.isNotEmpty ? _detectedMerchant : 'Scanned Expense',
         'amount': _detectedAmount,
         'category': _detectedCategory,
         'confidence': _confidence,
+        'date': _detectedDateTime,
       });
     } else {
-      // Or push AddTransactionScreen directly
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -101,6 +117,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
             initialTitle: _detectedMerchant.isNotEmpty ? _detectedMerchant : 'Scanned Expense',
             initialAmount: _detectedAmount > 0 ? _detectedAmount.toStringAsFixed(2) : '',
             initialCategory: _detectedCategory,
+            initialDate: _detectedDateTime,
           ),
         ),
       );
@@ -110,7 +127,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColor.background,
+      backgroundColor: AppTheme.canvasColor(context),
       body: Stack(
         children: [
           SafeArea(
@@ -131,35 +148,42 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
                       ),
 
                       // AI Document Detection Badge
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: AppColor.surfaceContainerLowest.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: AppColor.outlineVariant.withValues(alpha: 0.3),
+                      Flexible(
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AppColor.surfaceContainerLowest.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: AppColor.outlineVariant.withValues(alpha: 0.3),
+                            ),
                           ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColor.primary,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: AppColor.primary,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Receipt Auto-Detect: Active',
-                              style: GoogleFonts.inter(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColor.primary,
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  'Receipt Auto-Detect: Active',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColor.primary,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
 
@@ -212,11 +236,19 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
                                 height: double.infinity,
                                 color: const Color(0xFF141414),
                                 child: _scannedImagePath != null
-                                    ? Image.file(
-                                        File(_scannedImagePath!),
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) => _buildScannerPlaceholder(),
-                                      )
+                                    ? (kIsWeb
+                                        ? Image.network(
+                                            _scannedImagePath!,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) =>
+                                                _buildScannerPlaceholder(),
+                                          )
+                                        : Image.file(
+                                            File(_scannedImagePath!),
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) =>
+                                                _buildScannerPlaceholder(),
+                                          ))
                                     : _buildScannerPlaceholder(),
                               ),
 
@@ -410,33 +442,44 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Row(
-                                  children: [
-                                    const Icon(Icons.auto_awesome_rounded,
-                                        color: AppColor.primary, size: 16),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      _detectedMerchant.isNotEmpty ? 'Receipt Analyzed' : 'Ready to Scan',
-                                      style: GoogleFonts.inter(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColor.onSurface,
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.auto_awesome_rounded,
+                                          color: AppColor.primary, size: 16),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          _detectedMerchant.isNotEmpty
+                                              ? 'Receipt Analyzed'
+                                              : 'Ready to Scan',
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.inter(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColor.onSurface,
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: AppColor.primary.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(999),
+                                    ],
                                   ),
-                                  child: Text(
-                                    _confidence.isNotEmpty ? _confidence : 'AI Vision Standby',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColor.primary,
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: AppColor.primary.withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      _confidence.isNotEmpty ? _confidence : 'AI Vision Standby',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColor.primary,
+                                      ),
                                     ),
                                   ),
                                 ),

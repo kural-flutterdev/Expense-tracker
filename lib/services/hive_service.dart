@@ -60,7 +60,7 @@ class HiveService {
   Future<double?> getMonthlyBudget() async {
     final box = await Hive.openBox('app_settings');
     final val = box.get('monthly_budget');
-    if (val is double) return val;
+    if (val is num) return val.toDouble();
     return null;
   }
 
@@ -84,6 +84,18 @@ class HiveService {
   Future<bool?> getAiAutoCategorize() async {
     final box = await Hive.openBox('app_settings');
     final val = box.get('ai_auto_categorize');
+    if (val is bool) return val;
+    return null;
+  }
+
+  Future<void> saveOledTheme(bool isOled) async {
+    final box = await Hive.openBox('app_settings');
+    await box.put('oled_theme', isOled);
+  }
+
+  Future<bool?> getOledTheme() async {
+    final box = await Hive.openBox('app_settings');
+    final val = box.get('oled_theme');
     if (val is bool) return val;
     return null;
   }

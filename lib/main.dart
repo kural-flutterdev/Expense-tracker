@@ -3,7 +3,6 @@ import 'package:expense_trace/models/transaction.dart';
 import 'package:expense_trace/models/transaction_type.dart';
 import 'package:expense_trace/models/payment_type.dart';
 import 'package:expense_trace/services/auth_service.dart';
-import 'package:expense_trace/utilities/app_theme.dart';
 import 'package:expense_trace/utilities/theme_provider.dart';
 import 'package:expense_trace/utilities/transaction_provider.dart';
 import 'package:expense_trace/view/splash_screen.dart';
@@ -66,9 +65,9 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'Expense Trace',
-          theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
-          themeMode: themeProvider.themeMode,
+          theme: themeProvider.activeTheme,
+          darkTheme: themeProvider.activeTheme,
+          themeMode: ThemeMode.dark,
           home: const AuthWrapper(),
         );
       },

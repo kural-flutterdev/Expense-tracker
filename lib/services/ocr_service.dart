@@ -44,7 +44,16 @@ class _AmountCandidate {
 
 class OcrService {
   final _picker = ImagePicker();
-  final _textRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
+  TextRecognizer? _textRecognizer;
+  String? lastError;
+
+  TextRecognizer get _recognizer =>
+      _textRecognizer ??= TextRecognizer(script: TextRecognitionScript.latin);
+
+  bool get isSupportedPlatform =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   static const Map<String, List<String>> _categoryKeywords = {
     'Food': [
@@ -207,34 +216,26 @@ class OcrService {
   }
 
   Future<BillScanResult?> scanBill({bool autoCategorize = true}) async {
-    try {
-      final XFile? image = await _picker.pickImage(
-        source: ImageSource.camera,
-        maxWidth: 1200,
-        maxHeight: 1200,
-        imageQuality: 85,
-      );
-
-      if (image == null) return null;
-
-      final inputImage = InputImage.fromFilePath(image.path);
-      final RecognizedText recognizedText = await _textRecognizer.processImage(inputImage);
-
-      return _parseRecognizedText(
-        recognizedText,
-        imagePath: image.path,
-        autoCategorize: autoCategorize,
-      );
-    } catch (e) {
-      debugPrint("OCR Error: $e");
-      return null;
-    }
+    return _pickAndProcess(ImageSource.camera, autoCategorize: autoCategorize);
   }
 
   Future<BillScanResult?> pickFromGallery({bool autoCategorize = true}) async {
+    return _pickAndProcess(ImageSource.gallery, autoCategorize: autoCategorize);
+  }
+
+  Future<BillScanResult?> _pickAndProcess(
+    ImageSource source, {
+    required bool autoCategorize,
+  }) async {
+    lastError = null;
+    if (!isSupportedPlatform) {
+      lastError = 'On-device receipt OCR is supported on Android and iOS.';
+      return null;
+    }
+
     try {
       final XFile? image = await _picker.pickImage(
-        source: ImageSource.gallery,
+        source: source,
         maxWidth: 1200,
         maxHeight: 1200,
         imageQuality: 85,
@@ -243,7 +244,8 @@ class OcrService {
       if (image == null) return null;
 
       final inputImage = InputImage.fromFilePath(image.path);
-      final RecognizedText recognizedText = await _textRecognizer.processImage(inputImage);
+      final RecognizedText recognizedText =
+          await _recognizer.processImage(inputImage);
 
       return _parseRecognizedText(
         recognizedText,
@@ -252,6 +254,7 @@ class OcrService {
       );
     } catch (e) {
       debugPrint("OCR Error: $e");
+      lastError = 'Unable to process receipt image.';
       return null;
     }
   }
@@ -263,51 +266,92 @@ class OcrService {
   }) {
     if (recognizedText.text.isEmpty) return BillScanResult(imagePath: imagePath);
 
+    final lines = <({String text, double height})>[];
+    for (final block in recognizedText.blocks) {
+      for (final line in block.lines) {
+        lines.add((text: line.text.trim(), height: line.boundingBox.height));
+      }
+    }
+
+    return parseReceiptLines(
+      lines,
+      fullText: recognizedText.text,
+      imagePath: imagePath,
+      autoCategorize: autoCategorize,
+    );
+  }
+
+  @visibleForTesting
+  static BillScanResult parseReceiptLines(
+    List<({String text, double height})> lines, {
+    String fullText = '',
+    String? imagePath,
+    bool autoCategorize = true,
+  }) {
+    final resolvedFullText =
+        fullText.isNotEmpty ? fullText : lines.map((l) => l.text).join('\n');
+    if (resolvedFullText.trim().isEmpty) {
+      return BillScanResult(imagePath: imagePath);
+    }
+
     String? title;
     double? amount;
-    List<_AmountCandidate> candidates = [];
+    final List<_AmountCandidate> candidates = [];
 
     final currencyPattern = RegExp(r'₹|Rs|RS|INR|\$|€|£|¥');
-    final genericNumberPattern = RegExp(r'\d+(?:[.,]\d{1,2})?');
-    final contextPenaltyPattern = RegExp(r'bank|account|a/c|ending|id|mobile|card|xxx', caseSensitive: false);
-    final upiTitleKeywords = RegExp(r'paid to|sent to|to ', caseSensitive: false);
+    final genericNumberPattern = RegExp(
+      r'(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?|\d+(?:[.,]\d{1,2})?',
+    );
+    final thousandsCommaPattern = RegExp(r',\d{3}(?:$|\.)');
+    final contextPenaltyPattern = RegExp(
+      r'bank|account|a/c|ending|id|mobile|card|xxx',
+      caseSensitive: false,
+    );
+    final upiTitleKeywords = RegExp(
+      r'paid to|sent to|to ',
+      caseSensitive: false,
+    );
 
-    // Flatten lines for title searching
-    List<String> allLines = [];
+    final List<String> allLines = [];
 
-    for (TextBlock block in recognizedText.blocks) {
-      for (TextLine line in block.lines) {
-        final lineText = line.text.trim();
-        allLines.add(lineText);
+    for (final line in lines) {
+      final lineText = line.text.trim();
+      if (lineText.isEmpty) continue;
+      allLines.add(lineText);
 
-        // --- Amount Parsing Logic ---
-        final matches = genericNumberPattern.allMatches(lineText);
-        for (var m in matches) {
-          final valStr = m.group(0)!.replaceAll(',', '.');
-          
-          // Noise filter: Transaction IDs (10+ digits) or year-like constants
-          if (valStr.replaceAll('.', '').length >= 10) continue;
-          
-          final val = double.tryParse(valStr);
-          if (val != null && val > 0) {
-            // Heuristics
-            final hasCurrency = currencyPattern.hasMatch(lineText) || 
-                               (line.text.length < 5 &&  recognizedText.text.contains(RegExp(r'₹|Rs')));
-            
-            final isStandalone = line.text.length < 15; // Short lines are usually the total
-            final hasContextPenalty = contextPenaltyPattern.hasMatch(lineText);
-            
-            // Priority Check: If year-like (2024-2026), penalize unless it has a currency symbol
-            bool isYear = val >= 2024 && val <= 2030;
-            
-            candidates.add(_AmountCandidate(
-              value: val,
-              height: line.boundingBox.height,
-              hasCurrency: hasCurrency,
-              isStandalone: isStandalone,
-              hasContextPenalty: hasContextPenalty || isYear,
-            ));
-          }
+      // --- Amount Parsing Logic ---
+      final matches = genericNumberPattern.allMatches(lineText);
+      for (final m in matches) {
+        final raw = m.group(0)!;
+        final valStr = thousandsCommaPattern.hasMatch(raw)
+            ? raw.replaceAll(',', '')
+            : raw.replaceAll(',', '.');
+
+        // Noise filter: Transaction IDs (10+ digits)
+        if (valStr.replaceAll('.', '').length >= 10) continue;
+
+        final val = double.tryParse(valStr);
+        if (val != null && val > 0) {
+          final hasCurrency = currencyPattern.hasMatch(lineText) ||
+              (lineText.length < 5 &&
+                  resolvedFullText.contains(RegExp(r'₹|Rs')));
+
+          final isStandalone = lineText.length < 15;
+          final hasContextPenalty = contextPenaltyPattern.hasMatch(lineText);
+
+          // Penalize standalone integer years (2024-2030) unless tagged with currency
+          final isYear = val >= 2024 &&
+              val <= 2030 &&
+              !hasCurrency &&
+              val == val.roundToDouble();
+
+          candidates.add(_AmountCandidate(
+            value: val,
+            height: line.height,
+            hasCurrency: hasCurrency,
+            isStandalone: isStandalone,
+            hasContextPenalty: hasContextPenalty || isYear,
+          ));
         }
       }
     }
@@ -315,7 +359,8 @@ class OcrService {
     // --- Title Parsing Logic ---
     for (int i = 0; i < allLines.length; i++) {
       if (upiTitleKeywords.hasMatch(allLines[i])) {
-        String potentialTitle = allLines[i].replaceFirst(upiTitleKeywords, '').trim();
+        String potentialTitle =
+            allLines[i].replaceFirst(upiTitleKeywords, '').trim();
         if (potentialTitle.isEmpty && i + 1 < allLines.length) {
           potentialTitle = allLines[i + 1];
         }
@@ -328,8 +373,10 @@ class OcrService {
 
     // Fallback title
     if (title == null) {
-      for (var line in allLines) {
-        if (line.length > 5 && !RegExp(r'^\d+$').hasMatch(line) && !line.toLowerCase().contains("payment")) {
+      for (final line in allLines) {
+        if (line.length > 5 &&
+            !RegExp(r'^\d+$').hasMatch(line) &&
+            !line.toLowerCase().contains("payment")) {
           title = line;
           break;
         }
@@ -343,7 +390,7 @@ class OcrService {
     }
 
     final category = autoCategorize
-        ? inferCategory(recognizedText.text, title: title)
+        ? inferCategory(resolvedFullText, title: title)
         : 'Others';
 
     return BillScanResult(
@@ -356,6 +403,6 @@ class OcrService {
   }
 
   void dispose() {
-    _textRecognizer.close();
+    _textRecognizer?.close();
   }
 }

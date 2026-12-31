@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/transaction.dart';
 import '../models/transaction_type.dart';
 import '../utilities/app_colors.dart';
+import '../utilities/app_theme.dart';
 import '../utilities/currency_formatter.dart';
 import '../utilities/export_helper.dart';
 import '../utilities/transaction_provider.dart';
@@ -24,11 +25,48 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   final TextEditingController _searchController = TextEditingController();
   LedgerTimeFilter _timeFilter = LedgerTimeFilter.all;
   TransactionType? _typeFilter = TransactionType.expense; // default Expenses only
+  DateTimeRange? _customRange;
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickCustomDateRange() async {
+    final now = DateTime.now();
+    final initial = _customRange ??
+        DateTimeRange(
+          start: DateTime(now.year, now.month, 1),
+          end: DateTime(now.year, now.month, now.day),
+        );
+
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2030),
+      initialDateRange: initial,
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: AppColor.primary,
+              onPrimary: AppColor.onPrimary,
+              surface: AppColor.surfaceContainer,
+              onSurface: AppColor.onSurface,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null && mounted) {
+      setState(() {
+        _customRange = picked;
+        _timeFilter = LedgerTimeFilter.custom;
+      });
+    }
   }
 
   List<Transaction> _filterTransactions(List<Transaction> allTxns) {
@@ -42,10 +80,27 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     // 2. Time Filter
     final now = DateTime.now();
     if (_timeFilter == LedgerTimeFilter.weekly) {
-      final sevenDaysAgo = now.subtract(const Duration(days: 7));
-      result = result.where((tx) => tx.date.isAfter(sevenDaysAgo)).toList();
+      final weekStart =
+          DateTime(now.year, now.month, now.day).subtract(const Duration(days: 6));
+      result = result.where((tx) => !tx.date.isBefore(weekStart)).toList();
     } else if (_timeFilter == LedgerTimeFilter.monthly) {
-      result = result.where((tx) => tx.date.year == now.year && tx.date.month == now.month).toList();
+      result = result
+          .where((tx) => tx.date.year == now.year && tx.date.month == now.month)
+          .toList();
+    } else if (_timeFilter == LedgerTimeFilter.custom && _customRange != null) {
+      final start = DateTime(
+        _customRange!.start.year,
+        _customRange!.start.month,
+        _customRange!.start.day,
+      );
+      final endExclusive = DateTime(
+        _customRange!.end.year,
+        _customRange!.end.month,
+        _customRange!.end.day + 1,
+      );
+      result = result
+          .where((tx) => !tx.date.isBefore(start) && tx.date.isBefore(endExclusive))
+          .toList();
     }
 
     // 3. Search query
@@ -55,7 +110,13 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
         final matchesTitle = tx.title.toLowerCase().contains(query);
         final matchesCategory = tx.categoryLabel.toLowerCase().contains(query);
         final matchesAmount = tx.amount.toString().contains(query);
-        return matchesTitle || matchesCategory || matchesAmount;
+        final matchesPayment = tx.paymentType.name.toLowerCase().contains(query);
+        final matchesNotes = tx.notes?.toLowerCase().contains(query) ?? false;
+        return matchesTitle ||
+            matchesCategory ||
+            matchesAmount ||
+            matchesPayment ||
+            matchesNotes;
       }).toList();
     }
 
@@ -91,7 +152,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColor.background,
+      backgroundColor: AppTheme.canvasColor(context),
       body: Stack(
         children: [
           // Atmospheric Glow
@@ -231,32 +292,38 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: AppColor.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColor.outlineVariant.withValues(alpha: 0.5)),
+        Expanded(
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColor.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColor.outlineVariant.withValues(alpha: 0.5)),
+                ),
+                child: const Center(
+                  child: Icon(Icons.receipt_long_rounded, color: AppColor.primary, size: 20),
+                ),
               ),
-              child: const Center(
-                child: Icon(Icons.receipt_long_rounded, color: AppColor.primary, size: 20),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  'Activity Ledger',
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: AppColor.onSurface,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              'Activity Ledger',
-              style: GoogleFonts.outfit(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppColor.onSurface,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
         Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
               icon: const Icon(Icons.file_download_outlined, color: AppColor.primary),
@@ -351,7 +418,13 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
               const SizedBox(width: 8),
               _buildFilterChip('Monthly', LedgerTimeFilter.monthly),
               const SizedBox(width: 8),
-              _buildFilterChip('Custom Range', LedgerTimeFilter.custom),
+              _buildFilterChip(
+                _timeFilter == LedgerTimeFilter.custom && _customRange != null
+                    ? '${DateFormat('d MMM').format(_customRange!.start)} - ${DateFormat('d MMM').format(_customRange!.end)}'
+                    : 'Custom Range',
+                LedgerTimeFilter.custom,
+                onCustomTap: _pickCustomDateRange,
+              ),
               const SizedBox(width: 8),
 
               // Segmented Type Filter Toggle
@@ -411,10 +484,14 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     );
   }
 
-  Widget _buildFilterChip(String label, LedgerTimeFilter filter) {
+  Widget _buildFilterChip(
+    String label,
+    LedgerTimeFilter filter, {
+    VoidCallback? onCustomTap,
+  }) {
     final isSelected = _timeFilter == filter;
     return InkWell(
-      onTap: () => setState(() => _timeFilter = filter),
+      onTap: onCustomTap ?? () => setState(() => _timeFilter = filter),
       borderRadius: BorderRadius.circular(999),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -500,54 +577,63 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: AppColor.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.stacked_bar_chart_rounded, color: AppColor.primary, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$monthName Aggregated'.toUpperCase(),
-                    style: GoogleFonts.inter(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: AppColor.outline,
-                      letterSpacing: 0.8,
-                    ),
+          Expanded(
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColor.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  Row(
+                  child: const Icon(Icons.stacked_bar_chart_rounded, color: AppColor.primary, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        CurrencyFormatter.format(spent),
-                        style: GoogleFonts.outfit(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: AppColor.tertiary,
+                        '$monthName Aggregated'.toUpperCase(),
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: AppColor.outline,
+                          letterSpacing: 0.8,
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'spent',
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          color: AppColor.onSurfaceVariant,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              CurrencyFormatter.format(spent),
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.outfit(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: AppColor.tertiary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'spent',
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              color: AppColor.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
+          const SizedBox(width: 8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -621,88 +707,111 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
               label: 'Undo',
               textColor: AppColor.primary,
               onPressed: () {
-                provider.addTransaction(tx);
+                provider.restoreTransaction(tx);
               },
             ),
           ),
         );
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColor.surfaceContainer,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColor.outlineVariant.withValues(alpha: 0.25)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColor.surfaceContainerHighest,
-              ),
-              child: Icon(
-                tx.category.icon,
-                color: isIncome ? AppColor.primary : AppColor.tertiary,
-                size: 20,
-              ),
+      child: InkWell(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => AddTransactionScreen(existingTransaction: tx),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tx.title,
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColor.onSurface,
+          );
+        },
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: AppColor.surfaceContainer,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColor.outlineVariant.withValues(alpha: 0.25)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColor.surfaceContainerHighest,
+                ),
+                child: Icon(
+                  tx.category.icon,
+                  color: isIncome ? AppColor.primary : AppColor.tertiary,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tx.title,
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppColor.onSurface,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Text(
+                          DateFormat('hh:mm a').format(tx.date),
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            color: AppColor.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: AppColor.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            tx.paymentType.name.toUpperCase(),
+                            style: GoogleFonts.inter(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w600,
+                              color: AppColor.outline,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (tx.notes != null && tx.notes!.isNotEmpty) ...[
+                      const SizedBox(height: 3),
                       Text(
-                        DateFormat('hh:mm a').format(tx.date),
+                        tx.notes!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           fontSize: 11,
-                          color: AppColor.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: AppColor.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          tx.paymentType.name.toUpperCase(),
-                          style: GoogleFonts.inter(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w600,
-                            color: AppColor.outline,
-                          ),
+                          color: AppColor.outline,
                         ),
                       ),
                     ],
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Text(
-              '${isIncome ? '+' : '-'}${CurrencyFormatter.format(tx.amount)}',
-              style: GoogleFonts.outfit(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: isIncome ? AppColor.primary : AppColor.tertiary,
+              Text(
+                '${isIncome ? '+' : '-'}${CurrencyFormatter.format(tx.amount)}',
+                style: GoogleFonts.outfit(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: isIncome ? AppColor.primary : AppColor.tertiary,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

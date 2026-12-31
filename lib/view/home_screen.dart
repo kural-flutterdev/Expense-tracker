@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../models/transaction.dart';
 import '../models/transaction_type.dart';
 import '../utilities/app_colors.dart';
+import '../utilities/app_theme.dart';
 import '../utilities/currency_formatter.dart';
 import '../utilities/transaction_provider.dart';
 import '../services/auth_service.dart';
@@ -30,7 +31,7 @@ class HomeScreen extends StatelessWidget {
     final userName = rawName.split(' ').first;
 
     return Scaffold(
-      backgroundColor: AppColor.background,
+      backgroundColor: AppTheme.canvasColor(context),
       body: Stack(
         children: [
           // Ambient Glow Orbs for OLED depth
@@ -719,12 +720,15 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      Text(
-                        'Monthly Budget Target',
-                        style: GoogleFonts.outfit(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: AppColor.onSurface,
+                      Flexible(
+                        child: Text(
+                          'Monthly Budget Target',
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.outfit(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: AppColor.onSurface,
+                          ),
                         ),
                       ),
                     ],
@@ -884,6 +888,12 @@ class HomeScreen extends StatelessWidget {
                                 'Monthly budget updated to ${provider.currencySymbol}${val.toStringAsFixed(0)}.',
                                 style: GoogleFonts.inter(color: AppColor.onSurface),
                               ),
+                            ),
+                          );
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Please enter a budget greater than 0.'),
                             ),
                           );
                         }
@@ -1177,15 +1187,27 @@ class HomeScreen extends StatelessWidget {
         itemBuilder: (context, index) {
           final tx = items[index];
           final isIncome = tx.type == TransactionType.income;
-          return _buildTransactionCard(
-            title: tx.title,
-            category: tx.categoryLabel.toUpperCase(),
-            payment: tx.paymentType.name.toUpperCase(),
-            time: DateFormat('MMM d, h:mm a').format(tx.date),
-            amount: '${isIncome ? '+' : '-'}${CurrencyFormatter.format(tx.amount)}',
-            isIncome: isIncome,
-            icon: tx.category.icon,
-            iconColor: isIncome ? AppColor.primary : AppColor.tertiary,
+          return InkWell(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => AddTransactionScreen(existingTransaction: tx),
+                ),
+              );
+            },
+            borderRadius: BorderRadius.circular(16),
+            child: _buildTransactionCard(
+              title: tx.title,
+              category: tx.categoryLabel.toUpperCase(),
+              payment: tx.paymentType.name.toUpperCase(),
+              time: DateFormat('MMM d, h:mm a').format(tx.date),
+              amount: '${isIncome ? '+' : '-'}${CurrencyFormatter.format(tx.amount)}',
+              isIncome: isIncome,
+              icon: tx.category.icon,
+              iconColor: isIncome ? AppColor.primary : AppColor.tertiary,
+              notes: tx.notes,
+            ),
           );
         },
       );
@@ -1284,6 +1306,7 @@ class HomeScreen extends StatelessWidget {
     required bool isIncome,
     required IconData icon,
     required Color iconColor,
+    String? notes,
   }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1327,6 +1350,18 @@ class HomeScreen extends StatelessWidget {
                     color: AppColor.onSurfaceVariant,
                   ),
                 ),
+                if (notes != null && notes.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    notes,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: AppColor.outline,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

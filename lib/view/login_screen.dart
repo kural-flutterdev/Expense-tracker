@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../utilities/app_colors.dart';
+import '../utilities/app_theme.dart';
 import '../utilities/transaction_provider.dart';
 import 'main_navigation_screen.dart';
 
@@ -117,7 +118,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final size = MediaQuery.of(context).size;
 
     return Scaffold(
-      backgroundColor: AppColor.background,
+      backgroundColor: AppTheme.canvasColor(context),
       body: Stack(
         children: [
           // Ambient Living Glow Orbs (OLED Titanium Aesthetics)
@@ -311,7 +312,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   // Guest Flow Link
                   TextButton(
-                    onPressed: _continueAsGuest,
+                    onPressed: _isLoading ? null : _continueAsGuest,
                     style: TextButton.styleFrom(
                       foregroundColor: AppColor.onSurfaceVariant,
                       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),

@@ -8,6 +8,7 @@ import '../models/payment_type.dart';
 import '../models/transaction.dart';
 import '../models/transaction_type.dart';
 import '../utilities/app_colors.dart';
+import '../utilities/app_theme.dart';
 import '../utilities/transaction_provider.dart';
 import 'receipt_scanner_screen.dart';
 
@@ -16,6 +17,7 @@ class AddTransactionScreen extends StatefulWidget {
   final String? initialTitle;
   final String? initialCategory;
   final DateTime? initialDate;
+  final Transaction? existingTransaction;
 
   const AddTransactionScreen({
     super.key,
@@ -23,6 +25,7 @@ class AddTransactionScreen extends StatefulWidget {
     this.initialTitle,
     this.initialCategory,
     this.initialDate,
+    this.existingTransaction,
   });
 
   @override
@@ -39,7 +42,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   late Category _selectedCategory;
   PaymentType _selectedPaymentType = PaymentType.upi;
   bool _isScanned = false;
+  bool _isSaving = false;
   String _scanMatchStatus = 'OCR Extracted';
+
+  bool get _isEditing => widget.existingTransaction != null;
 
   @override
   void initState() {
@@ -47,23 +53,41 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     _amountFocusNode.addListener(() {
       if (mounted) setState(() {});
     });
-    _titleController = TextEditingController(text: widget.initialTitle ?? '');
-    _amountController = TextEditingController(text: widget.initialAmount ?? '');
-    _memoController = TextEditingController();
-    _selectedDate = widget.initialDate ?? DateTime.now();
 
-    final categories = getCategoriesByType(TransactionType.expense);
-    _selectedCategory = categories.first;
+    final existing = widget.existingTransaction;
+    if (existing != null) {
+      _titleController = TextEditingController(text: existing.title);
+      _amountController = TextEditingController(
+        text: existing.amount % 1 == 0
+            ? existing.amount.toStringAsFixed(0)
+            : existing.amount.toStringAsFixed(2),
+      );
+      _memoController = TextEditingController(text: existing.notes ?? '');
+      _selectedDate = existing.date;
+      _selectedType = existing.type;
+      _selectedPaymentType = existing.paymentType;
+      final match = categoryMap[existing.categoryLabel.toLowerCase()];
+      _selectedCategory = match ?? getCategoriesByType(_selectedType).first;
+    } else {
+      _titleController = TextEditingController(text: widget.initialTitle ?? '');
+      _amountController = TextEditingController(text: widget.initialAmount ?? '');
+      _memoController = TextEditingController();
+      _selectedDate = widget.initialDate ?? DateTime.now();
 
-    if (widget.initialCategory != null) {
-      final match = categoryMap[widget.initialCategory!.toLowerCase()];
-      if (match != null) {
-        _selectedCategory = match;
+      final categories = getCategoriesByType(TransactionType.expense);
+      _selectedCategory = categories.first;
+
+      if (widget.initialCategory != null) {
+        final match = categoryMap[widget.initialCategory!.toLowerCase()];
+        if (match != null) {
+          _selectedType = match.type;
+          _selectedCategory = match;
+        }
       }
-    }
 
-    if (widget.initialAmount != null || widget.initialTitle != null) {
-      _isScanned = true;
+      if (widget.initialAmount != null || widget.initialTitle != null) {
+        _isScanned = true;
+      }
     }
   }
 
@@ -141,13 +165,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final result = await Navigator.push<Map<String, dynamic>>(
       context,
       MaterialPageRoute(
-        builder: (context) => const ReceiptScannerScreen(),
+        builder: (context) => const ReceiptScannerScreen(returnResult: true),
       ),
     );
 
     if (result != null && mounted) {
       setState(() {
-        if (result['amount'] != null) {
+        if (result['amount'] != null && (result['amount'] as double) > 0) {
           _amountController.text = (result['amount'] as double).toStringAsFixed(2);
         }
         if (result['title'] != null) {
@@ -155,7 +179,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         }
         if (result['category'] != null) {
           final cat = categoryMap[result['category'].toString().toLowerCase()];
-          if (cat != null) _selectedCategory = cat;
+          if (cat != null) {
+            _selectedType = cat.type;
+            _selectedCategory = cat;
+          }
+        }
+        if (result['date'] is DateTime) {
+          _selectedDate = result['date'] as DateTime;
         }
         _isScanned = true;
         if (result['confidence'] != null) {
@@ -174,7 +204,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 
   Future<void> _saveTransaction() async {
-    final amount = double.tryParse(_amountController.text);
+    if (_isSaving) return;
+
+    final amount = double.tryParse(_amountController.text.trim());
     final rawTitle = _titleController.text.trim();
     final isIncome = _selectedType == TransactionType.income;
 
@@ -191,20 +223,41 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       return;
     }
 
-    final title = rawTitle.isNotEmpty ? rawTitle : _selectedCategory.label;
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+    setState(() => _isSaving = true);
+    try {
+      final title = rawTitle.isNotEmpty ? rawTitle : _selectedCategory.label;
+      final notes = _memoController.text.trim();
 
-    final transaction = Transaction(
-      id: const Uuid().v4(),
-      title: title,
-      amount: amount,
-      paymentType: _selectedPaymentType,
-      categoryLabel: _selectedCategory.label,
-      type: _selectedType,
-      date: _selectedDate,
-    );
+      final transaction = Transaction(
+        id: widget.existingTransaction?.id ?? const Uuid().v4(),
+        title: title,
+        amount: amount,
+        paymentType: _selectedPaymentType,
+        categoryLabel: _selectedCategory.label,
+        type: _selectedType,
+        date: _selectedDate,
+        notes: notes.isNotEmpty ? notes : null,
+      );
 
-    await context.read<TransactionProvider>().addTransaction(transaction);
-    if (mounted) Navigator.pop(context);
+      await context.read<TransactionProvider>().addTransaction(transaction);
+      if (mounted) Navigator.pop(context);
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _deleteExistingTransaction() async {
+    final existing = widget.existingTransaction;
+    if (existing == null || _isSaving) return;
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+    setState(() => _isSaving = true);
+    try {
+      await context.read<TransactionProvider>().deleteTransaction(existing.id);
+      if (mounted) Navigator.pop(context);
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   @override
@@ -214,7 +267,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final currentAmount = double.tryParse(_amountController.text) ?? 0.0;
 
     return Scaffold(
-      backgroundColor: AppColor.background,
+      backgroundColor: AppTheme.canvasColor(context),
       body: Stack(
         children: [
           // Ambient Glow
@@ -240,27 +293,44 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                                  color: AppColor.onSurface, size: 20),
+                              onPressed: () => Navigator.pop(context),
+                            ),
+                            Flexible(
+                              child: Text(
+                                _isEditing ? 'Edit Transaction' : 'Add Transaction',
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.outfit(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColor.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (_isEditing)
+                            IconButton(
+                              tooltip: 'Delete Transaction',
+                              icon: const Icon(Icons.delete_outline_rounded,
+                                  color: AppColor.error, size: 22),
+                              onPressed: _isSaving ? null : _deleteExistingTransaction,
+                            ),
                           IconButton(
-                            icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                                color: AppColor.onSurface, size: 20),
+                            icon: const Icon(Icons.close_rounded,
+                                color: AppColor.onSurfaceVariant, size: 22),
                             onPressed: () => Navigator.pop(context),
                           ),
-                          Text(
-                            'Add Transaction',
-                            style: GoogleFonts.outfit(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: AppColor.onSurface,
-                            ),
-                          ),
                         ],
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded,
-                            color: AppColor.onSurfaceVariant, size: 22),
-                        onPressed: () => Navigator.pop(context),
                       ),
                     ],
                   ),
@@ -285,7 +355,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              'New Entry',
+                              _isEditing ? 'Update Details' : 'New Entry',
                               style: GoogleFonts.outfit(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w600,
@@ -906,7 +976,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               icon: Icons.account_balance_wallet_rounded,
                             ),
                             const SizedBox(height: 8),
-                            // 2. Cash
+                            // 2. Card
+                            _buildPaymentTile(
+                              type: PaymentType.card,
+                              title: 'Debit / Credit Card',
+                              subtitle: 'Visa / Mastercard / RuPay',
+                              icon: Icons.credit_card_rounded,
+                            ),
+                            const SizedBox(height: 8),
+                            // 3. Cash
                             _buildPaymentTile(
                               type: PaymentType.cash,
                               title: 'Liquid Cash',
@@ -1003,7 +1081,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             child: SizedBox(
               height: 54,
               child: ElevatedButton(
-                onPressed: _saveTransaction,
+                onPressed: _isSaving ? null : _saveTransaction,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColor.primary,
                   foregroundColor: AppColor.onPrimary,
@@ -1018,11 +1096,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   children: [
                     const Icon(Icons.check_circle_rounded, size: 22),
                     const SizedBox(width: 8),
-                    Text(
-                      'Save Transaction • ${context.watch<TransactionProvider>().currencySymbol}${currentAmount.toStringAsFixed(2)}',
-                      style: GoogleFonts.outfit(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                    Flexible(
+                      child: Text(
+                        '${_isEditing ? 'Update Transaction' : 'Save Transaction'} • ${context.watch<TransactionProvider>().currencySymbol}${currentAmount.toStringAsFixed(2)}',
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.outfit(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],

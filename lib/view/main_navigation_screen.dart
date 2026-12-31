@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../utilities/app_colors.dart';
+import '../utilities/app_theme.dart';
 import 'home_screen.dart';
 import 'stats_screen.dart';
 import 'expense_screen.dart';
@@ -41,7 +42,7 @@ class MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColor.background,
+      backgroundColor: AppTheme.canvasColor(context),
       extendBody: true,
       body: IndexedStack(
         index: _selectedIndex,
@@ -81,54 +82,61 @@ class MainNavigationScreenState extends State<MainNavigationScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   // Tab 0: Home
-                  _buildNavButton(
-                    index: 0,
-                    icon: Icons.grid_view_rounded,
-                    label: 'Home',
+                  Expanded(
+                    child: _buildNavButton(
+                      index: 0,
+                      icon: Icons.grid_view_rounded,
+                      label: 'Home',
+                    ),
                   ),
                   // Tab 1: Stats
-                  _buildNavButton(
-                    index: 1,
-                    icon: Icons.analytics_rounded,
-                    label: 'Stats',
+                  Expanded(
+                    child: _buildNavButton(
+                      index: 1,
+                      icon: Icons.analytics_rounded,
+                      label: 'Stats',
+                    ),
                   ),
 
                   // Center Floating Action Button (Stitch Gradient Glow Pill)
-                  Transform.translate(
-                    offset: const Offset(0, -6),
-                    child: GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const AddTransactionScreen(),
-                          ),
-                        );
-                      },
-                      child: Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            colors: [AppColor.primaryContainer, AppColor.secondary],
-                            begin: Alignment.bottomLeft,
-                            end: Alignment.topRight,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColor.primary.withValues(alpha: 0.45),
-                              blurRadius: 18,
-                              spreadRadius: 2,
-                              offset: const Offset(0, 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Transform.translate(
+                      offset: const Offset(0, -6),
+                      child: GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const AddTransactionScreen(),
                             ),
-                          ],
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.add_rounded,
-                            color: AppColor.onPrimary,
-                            size: 32,
+                          );
+                        },
+                        child: Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              colors: [AppColor.primaryContainer, AppColor.secondary],
+                              begin: Alignment.bottomLeft,
+                              end: Alignment.topRight,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColor.primary.withValues(alpha: 0.45),
+                                blurRadius: 18,
+                                spreadRadius: 2,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: const Center(
+                            child: Icon(
+                              Icons.add_rounded,
+                              color: AppColor.onPrimary,
+                              size: 32,
+                            ),
                           ),
                         ),
                       ),
@@ -136,16 +144,20 @@ class MainNavigationScreenState extends State<MainNavigationScreen> {
                   ),
 
                   // Tab 2: Activity
-                  _buildNavButton(
-                    index: 2,
-                    icon: Icons.receipt_long_rounded,
-                    label: 'Activity',
+                  Expanded(
+                    child: _buildNavButton(
+                      index: 2,
+                      icon: Icons.receipt_long_rounded,
+                      label: 'Activity',
+                    ),
                   ),
                   // Tab 3: Profile
-                  _buildNavButton(
-                    index: 3,
-                    icon: Icons.person_rounded,
-                    label: 'Profile',
+                  Expanded(
+                    child: _buildNavButton(
+                      index: 3,
+                      icon: Icons.person_rounded,
+                      label: 'Profile',
+                    ),
                   ),
                 ],
               ),
@@ -167,7 +179,7 @@ class MainNavigationScreenState extends State<MainNavigationScreen> {
       onTap: () => setState(() => _selectedIndex = index),
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -179,6 +191,8 @@ class MainNavigationScreenState extends State<MainNavigationScreen> {
             const SizedBox(height: 3),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(
                 fontSize: 10,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,

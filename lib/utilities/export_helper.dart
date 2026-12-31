@@ -137,12 +137,13 @@ class ExportHelper {
     );
   }
 
-  static void _executeExport(
+  static Future<void> _executeExport(
     BuildContext context,
     TransactionProvider provider,
     ReportRange range, {
     required bool isShare,
-  }) {
+  }) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
     Navigator.pop(context);
 
     final now = DateTime.now();
@@ -159,8 +160,9 @@ class ExportHelper {
         reportTitle = "Daily Statement - Today";
         break;
       case ReportRange.thisWeek:
-        final weekAgo = todayStart.subtract(const Duration(days: 7));
-        filteredTransactions = provider.transactions.where((tx) => tx.date.isAfter(weekAgo)).toList();
+        final weekAgo = todayStart.subtract(const Duration(days: 6));
+        filteredTransactions =
+            provider.transactions.where((tx) => !tx.date.isBefore(weekAgo)).toList();
         reportTitle = "Weekly Statement - Last 7 Days";
         break;
       case ReportRange.thisMonth:
@@ -176,7 +178,7 @@ class ExportHelper {
     }
 
     if (filteredTransactions.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger?.showSnackBar(
         const SnackBar(content: Text("No transactions found for the selected period")),
       );
       return;
@@ -192,14 +194,20 @@ class ExportHelper {
       }
     }
 
-    PdfService.exportTransactionReport(
-      transactions: filteredTransactions,
-      totalIncome: income,
-      totalExpense: expense,
-      balance: income - expense,
-      reportTitle: reportTitle,
-      currencySymbol: provider.currencySymbol,
-      isShare: isShare,
-    );
+    try {
+      await PdfService.exportTransactionReport(
+        transactions: filteredTransactions,
+        totalIncome: income,
+        totalExpense: expense,
+        balance: income - expense,
+        reportTitle: reportTitle,
+        currencySymbol: provider.currencySymbol,
+        isShare: isShare,
+      );
+    } catch (e) {
+      messenger?.showSnackBar(
+        SnackBar(content: Text("Unable to export PDF report: $e")),
+      );
+    }
   }
 }
