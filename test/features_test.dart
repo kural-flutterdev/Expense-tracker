@@ -503,6 +503,74 @@ void main() {
         await env.dispose();
       }
     });
+
+    test('TransactionProvider month-scoped queries isolate months and start empty months at zero',
+        () async {
+      final env = await _TestHiveEnv.create(prefix: 'hive_month_scope_');
+      try {
+        await env.provider.addTransaction(Transaction(
+          id: 'ms-dec-1',
+          title: 'Dec Utilities',
+          amount: 2499,
+          paymentType: PaymentType.upi,
+          categoryLabel: 'Utilities',
+          date: DateTime(2026, 12, 31, 20, 16),
+        ));
+        await env.provider.addTransaction(Transaction(
+          id: 'ms-apr-1',
+          title: 'Apr Gift Income',
+          amount: 1000,
+          paymentType: PaymentType.upi,
+          categoryLabel: 'Gift',
+          type: TransactionType.income,
+          date: DateTime(2026, 4, 16),
+        ));
+        await env.provider.addTransaction(Transaction(
+          id: 'ms-apr-2',
+          title: 'Apr Watch',
+          amount: 5120,
+          paymentType: PaymentType.upi,
+          categoryLabel: 'Shopping',
+          date: DateTime(2026, 4, 16),
+        ));
+
+        await env.provider.setMonthlyBudget(10000);
+
+        // New month (Jan 2027) starts completely at zero
+        final janSummary = env.provider.getSummaryForMonth(DateTime(2027, 1, 1));
+        expect(janSummary.transactionCount, 0);
+        expect(janSummary.income, 0);
+        expect(janSummary.expense, 0);
+        expect(janSummary.netBalance, 0);
+        expect(env.provider.getTransactionsForMonth(DateTime(2027, 1, 1)), isEmpty);
+        expect(env.provider.getBudgetRatioForMonth(DateTime(2027, 1, 1)), 0);
+
+        // Dec 2026 reflects only December
+        final decSummary = env.provider.getSummaryForMonth(DateTime(2026, 12, 1));
+        expect(decSummary.transactionCount, 1);
+        expect(decSummary.income, 0);
+        expect(decSummary.expense, 2499);
+        expect(decSummary.netBalance, -2499);
+        expect(env.provider.getBudgetRatioForMonth(DateTime(2026, 12, 1)), closeTo(0.2499, 0.0001));
+
+        // Apr 2026 reflects only April
+        final aprSummary = env.provider.getSummaryForMonth(DateTime(2026, 4, 1));
+        expect(aprSummary.transactionCount, 2);
+        expect(aprSummary.income, 1000);
+        expect(aprSummary.expense, 5120);
+        expect(aprSummary.netBalance, -4120);
+
+        final available = env.provider.getAvailableMonths(
+          referenceDate: DateTime(2027, 1, 1),
+        );
+        expect(
+          available,
+          [DateTime(2027, 1, 1), DateTime(2026, 12, 1), DateTime(2026, 4, 1)],
+        );
+      } finally {
+        await env.dispose();
+      }
+    });
   });
 
   group('UI & End-to-End Feature Widget Tests', () {
@@ -1164,6 +1232,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('-50% vs'), findsOneWidget);
 
+      // Verify card vertical order: Total Spent -> Category Distribution -> Monthly Spending -> Month-over-Month Pulse -> Top Categories
+      tester.view.physicalSize = const Size(430, 2200);
+      await tester.pumpAndSettle();
+      final totalSpentY = tester.getTopLeft(find.text('TOTAL SPENT THIS MONTH')).dy;
+      final categoryGraphY = tester.getTopLeft(find.text('Category Distribution')).dy;
+      final monthlyGraphY = tester.getTopLeft(find.text('Monthly Spending')).dy;
+      final pulseY = tester.getTopLeft(find.text('MONTH-OVER-MONTH PULSE')).dy;
+      final topCategoriesY = tester.getTopLeft(find.text('Top Categories')).dy;
+      expect(totalSpentY, lessThan(categoryGraphY));
+      expect(categoryGraphY, lessThan(monthlyGraphY));
+      expect(monthlyGraphY, lessThan(pulseY));
+      expect(pulseY, lessThan(topCategoriesY));
+
       // Verify compact mobile width renders cleanly without overflow
       tester.view.physicalSize = const Size(360, 800);
       await tester.pumpAndSettle();
@@ -1194,6 +1275,210 @@ void main() {
       await tester.tap(buttonFinder);
       await tester.pumpAndSettle();
       expect(confirmed, isTrue);
+    });
+
+    testWidgets(
+        'HomeScreen starts current month at zero when only prior months have transactions and filters by month',
+        (tester) async {
+      tester.view.physicalSize = const Size(430, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      late _TestHiveEnv env;
+      final now = DateTime.now();
+      final lastMonthDate = DateTime(now.year, now.month - 1, 15);
+      final twoMonthsAgoDate = DateTime(now.year, now.month - 2, 16);
+
+      await tester.runAsync(() async {
+        env = await _TestHiveEnv.create(prefix: 'hive_home_month_filter_');
+        await env.provider.addTransaction(Transaction(
+          id: 'hm-1',
+          title: 'Last Mo Order',
+          amount: 2499,
+          paymentType: PaymentType.upi,
+          categoryLabel: 'Utilities',
+          date: lastMonthDate,
+        ));
+        await env.provider.addTransaction(Transaction(
+          id: 'hm-2',
+          title: 'Older Gift Watch',
+          amount: 5120,
+          paymentType: PaymentType.upi,
+          categoryLabel: 'Shopping',
+          date: twoMonthsAgoDate,
+        ));
+        await env.provider.addTransaction(Transaction(
+          id: 'hm-3',
+          title: 'Older Gift Credit',
+          amount: 1000,
+          paymentType: PaymentType.upi,
+          categoryLabel: 'Gift',
+          type: TransactionType.income,
+          date: twoMonthsAgoDate,
+        ));
+      });
+      addTearDown(() => tester.runAsync(() => env.dispose()));
+
+      await tester.pumpWidget(_wrapWithProviders(env, const HomeScreen()));
+      await tester.pump();
+
+      // Current month starts fresh from zero and hides previous months' transactions
+      expect(find.text('Fresh month'), findsOneWidget);
+      expect(find.text('No transactions for this month'), findsOneWidget);
+      expect(find.text('Browse Past Months'), findsOneWidget);
+      expect(find.text('₹0'), findsWidgets);
+      expect(find.text('+₹0'), findsOneWidget);
+      expect(find.text('-₹0'), findsOneWidget);
+      expect(find.text('Last Mo Order'), findsNothing);
+      expect(find.text('Older Gift Watch'), findsNothing);
+
+      // Step backward 1 month via '<' button to inspect last month
+      await tester.tap(find.byKey(const Key('month_prev_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Last Mo Order'), findsOneWidget);
+      expect(find.text('Older Gift Watch'), findsNothing);
+      expect(find.text('-₹2,499'), findsWidgets);
+      expect(find.text('This Month'), findsOneWidget);
+
+      // Open Month Picker Sheet and jump to twoMonthsAgoDate via active month chip
+      await tester.tap(find.byKey(const Key('month_picker_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Filter by Month'), findsOneWidget);
+
+      final twoMonthsChipKey = Key(
+        'active_month_chip_${twoMonthsAgoDate.year}_${twoMonthsAgoDate.month}',
+      );
+      await tester.ensureVisible(find.byKey(twoMonthsChipKey));
+      await tester.tap(find.byKey(twoMonthsChipKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Older Gift Watch'), findsOneWidget);
+      expect(find.text('Older Gift Credit'), findsOneWidget);
+      expect(find.text('Last Mo Order'), findsNothing);
+      expect(find.text('-₹4,120'), findsOneWidget);
+      expect(find.text('+₹1,000'), findsNWidgets(2));
+      expect(find.text('-₹5,120'), findsNWidgets(2));
+
+      // Open Month Picker Sheet and switch to All Time
+      await tester.tap(find.byKey(const Key('month_picker_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('month_sheet_all_time')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ALL-TIME NET BALANCE'), findsOneWidget);
+      expect(find.text('-₹6,619'), findsOneWidget);
+      expect(find.text('Last Mo Order'), findsOneWidget);
+      expect(find.text('Older Gift Watch'), findsOneWidget);
+
+      // Tap 'This Month' reset pill to return to zero current month
+      await tester.tap(find.byKey(const Key('month_reset_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('No transactions for this month'), findsOneWidget);
+      expect(find.text('Last Mo Order'), findsNothing);
+
+      // Verify compact mobile width renders cleanly without overflow
+      tester.view.physicalSize = const Size(360, 800);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'ExpenseScreen Monthly filter and StatsScreen Pick Specific Month support arbitrary months, and Home See All syncs month',
+        (tester) async {
+      tester.view.physicalSize = const Size(430, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      late _TestHiveEnv env;
+      final now = DateTime.now();
+      final twoMonthsAgo = DateTime(now.year, now.month - 2, 12);
+
+      await tester.runAsync(() async {
+        env = await _TestHiveEnv.create(prefix: 'hive_multi_month_sync_');
+        await env.provider.addTransaction(Transaction(
+          id: 'mm-1',
+          title: 'Two Mo Dining',
+          amount: 850,
+          paymentType: PaymentType.card,
+          categoryLabel: 'Food',
+          date: twoMonthsAgo,
+        ));
+        await env.provider.addTransaction(Transaction(
+          id: 'mm-2',
+          title: 'Two Mo Bonus',
+          amount: 1500,
+          paymentType: PaymentType.upi,
+          categoryLabel: 'Gift',
+          type: TransactionType.income,
+          date: twoMonthsAgo,
+        ));
+      });
+      addTearDown(() => tester.runAsync(() => env.dispose()));
+
+      // 1. MainNavigationScreen: select twoMonthsAgo on Home -> tap See All -> Activity shows that month
+      await tester.pumpWidget(_wrapWithProviders(env, const MainNavigationScreen()));
+      await tester.pump();
+      expect(find.text('No transactions for this month'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('month_prev_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('month_prev_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Two Mo Dining'), findsOneWidget);
+      expect(find.text('Two Mo Bonus'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('See All'));
+      await tester.tap(find.text('See All'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Activity Ledger'), findsWidgets);
+      expect(find.text('Two Mo Dining'), findsOneWidget);
+      expect(find.text('Two Mo Bonus'), findsOneWidget);
+      expect(find.text('All Flows'), findsOneWidget);
+
+      // Step forward in Activity Ledger's MonthNavigatorBar to empty previous month
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ExpenseScreen),
+          matching: find.byKey(const Key('month_next_button')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Two Mo Dining'), findsNothing);
+      expect(find.textContaining('No transactions for '), findsOneWidget);
+
+      // 2. Switch to Stats tab and pick specific month twoMonthsAgo
+      await tester.tap(find.text('Stats'));
+      await tester.pumpAndSettle();
+      expect(find.text('TOTAL SPENT THIS MONTH'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('stats_timeframe_selector')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('timeframe_option_specificMonth')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(
+          Key('active_month_chip_${twoMonthsAgo.year}_${twoMonthsAgo.month}'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('₹850'), findsWidgets);
+      await tester.scrollUntilVisible(
+        find.text('Food & Dining'),
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byType(StatsScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(find.text('Food & Dining'), findsOneWidget);
     });
   });
 }

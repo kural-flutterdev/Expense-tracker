@@ -55,6 +55,29 @@ class MonthlySpendPoint {
   });
 }
 
+class MonthlySummary {
+  final DateTime? month;
+  final double income;
+  final double expense;
+  final int transactionCount;
+
+  const MonthlySummary({
+    required this.month,
+    required this.income,
+    required this.expense,
+    required this.transactionCount,
+  });
+
+  double get netBalance => income - expense;
+
+  double get savingsRatio {
+    if (income <= 0) return 0.0;
+    final net = netBalance;
+    if (net <= 0) return 0.0;
+    return (net / income).clamp(0.0, 1.0);
+  }
+}
+
 class TransactionProvider extends ChangeNotifier {
   final _firestoreService = FirestoreService();
   final _hiveService = HiveService();
@@ -92,17 +115,20 @@ class TransactionProvider extends ChangeNotifier {
   double get budgetUsedRatio =>
       _monthlyBudget > 0 ? (totalExpense / _monthlyBudget).clamp(0.0, 1.0) : 0.0;
 
-  double get thisMonthExpense {
-    final now = DateTime.now();
-    final start = DateTime(now.year, now.month, 1);
-    final end = DateTime(now.year, now.month + 1, 1);
+  double get thisMonthExpense => getExpenseForMonth(DateTime.now());
+
+  double getExpenseForMonth(DateTime month) {
+    final start = DateTime(month.year, month.month, 1);
+    final end = DateTime(month.year, month.month + 1, 1);
     return getExpensesForTimeframe(startDate: start, endDate: end)
         .fold(0.0, (s, t) => s + t.amount);
   }
 
-  double get thisMonthBudgetRatio {
+  double get thisMonthBudgetRatio => getBudgetRatioForMonth(DateTime.now());
+
+  double getBudgetRatioForMonth(DateTime month) {
     if (_monthlyBudget <= 0) return 0.0;
-    return (thisMonthExpense / _monthlyBudget).clamp(0.0, 1.0);
+    return (getExpenseForMonth(month) / _monthlyBudget).clamp(0.0, 1.0);
   }
 
   double get savingsRatio {
@@ -604,14 +630,82 @@ class TransactionProvider extends ChangeNotifier {
     }
   }
 
-  /// Returns expense transactions strictly filtered within [startDate, endDate)
-  List<Transaction> getExpensesForTimeframe({DateTime? startDate, DateTime? endDate}) {
+  /// Returns transactions strictly filtered within [startDate, endDate) and optional [type].
+  List<Transaction> getTransactionsForTimeframe({
+    DateTime? startDate,
+    DateTime? endDate,
+    TransactionType? type,
+  }) {
     return _transactions.where((tx) {
-      if (tx.type != TransactionType.expense) return false;
+      if (type != null && tx.type != type) return false;
       if (startDate != null && tx.date.isBefore(startDate)) return false;
       if (endDate != null && !tx.date.isBefore(endDate)) return false;
       return true;
     }).toList();
+  }
+
+  /// Returns all transactions belonging to the calendar month of [month].
+  List<Transaction> getTransactionsForMonth(DateTime month) {
+    final start = DateTime(month.year, month.month, 1);
+    final end = DateTime(month.year, month.month + 1, 1);
+    return getTransactionsForTimeframe(startDate: start, endDate: end);
+  }
+
+  /// Computes income, expense, net balance, and count for a list of [items].
+  MonthlySummary summarizeTransactions(
+    List<Transaction> items, {
+    DateTime? month,
+  }) {
+    double income = 0.0;
+    double expense = 0.0;
+    for (final tx in items) {
+      if (tx.type == TransactionType.income) {
+        income += tx.amount;
+      } else {
+        expense += tx.amount;
+      }
+    }
+    return MonthlySummary(
+      month: month == null ? null : DateTime(month.year, month.month, 1),
+      income: income,
+      expense: expense,
+      transactionCount: items.length,
+    );
+  }
+
+  /// Computes income, expense, net balance, and count for [month].
+  MonthlySummary getSummaryForMonth(DateTime month) {
+    final normalized = DateTime(month.year, month.month, 1);
+    return summarizeTransactions(
+      getTransactionsForMonth(normalized),
+      month: normalized,
+    );
+  }
+
+  /// Returns distinct calendar months containing transactions, sorted newest first.
+  List<DateTime> getAvailableMonths({
+    DateTime? referenceDate,
+    bool includeCurrentMonth = true,
+  }) {
+    final months = <DateTime>{};
+    if (includeCurrentMonth) {
+      final now = referenceDate ?? DateTime.now();
+      months.add(DateTime(now.year, now.month, 1));
+    }
+    for (final tx in _transactions) {
+      months.add(DateTime(tx.date.year, tx.date.month, 1));
+    }
+    final sorted = months.toList()..sort((a, b) => b.compareTo(a));
+    return sorted;
+  }
+
+  /// Returns expense transactions strictly filtered within [startDate, endDate)
+  List<Transaction> getExpensesForTimeframe({DateTime? startDate, DateTime? endDate}) {
+    return getTransactionsForTimeframe(
+      startDate: startDate,
+      endDate: endDate,
+      type: TransactionType.expense,
+    );
   }
 
   /// Computes Month-over-Month spending comparison metrics for [referenceDate]

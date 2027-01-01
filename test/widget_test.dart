@@ -378,7 +378,8 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('No transactions yet'), findsOneWidget);
+      expect(find.text('No transactions for this month'), findsOneWidget);
+      expect(find.text('Fresh month'), findsOneWidget);
       expect(find.text('Not set'), findsOneWidget);
       expect(find.text('Tap to set budget'), findsOneWidget);
       expect(find.textContaining('60,000'), findsNothing);

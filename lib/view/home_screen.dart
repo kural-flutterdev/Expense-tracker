@@ -9,13 +9,91 @@ import '../utilities/app_theme.dart';
 import '../utilities/currency_formatter.dart';
 import '../utilities/transaction_provider.dart';
 import '../services/auth_service.dart';
+import '../widgets/month_filter_widgets.dart';
 import '../widgets/user_avatar.dart';
 import 'add_transaction_screen.dart';
 import 'main_navigation_screen.dart';
 import 'receipt_scanner_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool _followCurrentMonth = true;
+  DateTime? _selectedMonth;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedMonth = normalizeCalendarMonth(DateTime.now());
+  }
+
+  DateTime? _resolveActiveMonth(DateTime currentMonth) =>
+      _followCurrentMonth ? currentMonth : _selectedMonth;
+
+  DateTime _resolveMaxSelectableMonth(
+    DateTime currentMonth,
+    List<Transaction> transactions,
+  ) {
+    DateTime maxMonth = currentMonth;
+    for (final tx in transactions) {
+      final m = normalizeCalendarMonth(tx.date);
+      if (m.isAfter(maxMonth)) {
+        maxMonth = m;
+      }
+    }
+    return maxMonth;
+  }
+
+  void _selectMonth(DateTime? month, DateTime currentMonth) {
+    setState(() {
+      if (month == null) {
+        _followCurrentMonth = false;
+        _selectedMonth = null;
+      } else {
+        final normalized = normalizeCalendarMonth(month);
+        _selectedMonth = normalized;
+        _followCurrentMonth = isSameCalendarMonth(normalized, currentMonth);
+      }
+    });
+  }
+
+  void _goToPreviousMonth(DateTime currentMonth) {
+    final active = _resolveActiveMonth(currentMonth) ?? currentMonth;
+    _selectMonth(DateTime(active.year, active.month - 1, 1), currentMonth);
+  }
+
+  void _goToNextMonth(DateTime currentMonth, DateTime maxMonth) {
+    final active = _resolveActiveMonth(currentMonth);
+    if (active == null) return;
+    final next = DateTime(active.year, active.month + 1, 1);
+    if (!next.isAfter(maxMonth)) {
+      _selectMonth(next, currentMonth);
+    }
+  }
+
+  Future<void> _openMonthPicker(
+    BuildContext context,
+    TransactionProvider provider,
+    DateTime currentMonth,
+  ) async {
+    final result = await MonthPickerSheet.show(
+      context,
+      selectedMonth: _resolveActiveMonth(currentMonth),
+      transactions: provider.transactions,
+      allowAllTime: true,
+    );
+    if (result == null || !mounted) return;
+    if (result.isAllTime) {
+      _selectMonth(null, currentMonth);
+    } else if (result.month != null) {
+      _selectMonth(result.month, currentMonth);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +142,22 @@ class HomeScreen extends StatelessWidget {
             bottom: false,
             child: Consumer<TransactionProvider>(
               builder: (context, provider, child) {
+                final currentMonth = normalizeCalendarMonth(DateTime.now());
+                final activeMonth = _resolveActiveMonth(currentMonth);
+                final maxMonth = _resolveMaxSelectableMonth(
+                  currentMonth,
+                  provider.transactions,
+                );
+                final scopedTxns = activeMonth == null
+                    ? provider.transactions
+                    : provider.getTransactionsForMonth(activeMonth);
+                final summary = provider.summarizeTransactions(
+                  scopedTxns,
+                  month: activeMonth,
+                );
+                final canGoNext =
+                    activeMonth != null && activeMonth.isBefore(maxMonth);
+
                 return CustomScrollView(
                   slivers: [
                     // Sticky / Top Header
@@ -83,10 +177,36 @@ class HomeScreen extends StatelessWidget {
                             const SizedBox(height: 12),
                             // Greeting & Health Metric
                             _buildGreeting(userName, provider),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 14),
+
+                            // Month Filter Bar
+                            MonthNavigatorBar(
+                              selectedMonth: activeMonth,
+                              currentMonth: currentMonth,
+                              onPreviousMonth: () =>
+                                  _goToPreviousMonth(currentMonth),
+                              onNextMonth: canGoNext
+                                  ? () => _goToNextMonth(currentMonth, maxMonth)
+                                  : null,
+                              onSelectMonthTap: () => _openMonthPicker(
+                                context,
+                                provider,
+                                currentMonth,
+                              ),
+                              onResetToCurrentMonth: () =>
+                                  _selectMonth(currentMonth, currentMonth),
+                            ),
+                            const SizedBox(height: 16),
 
                             // Hero Card: Obsidian Titanium Net Balance
-                            _buildHeroCard(context, provider),
+                            _buildHeroCard(
+                              context,
+                              provider,
+                              activeMonth,
+                              currentMonth,
+                              scopedTxns,
+                              summary,
+                            ),
                             const SizedBox(height: 24),
 
                             // Quick Action Carousel / Pills
@@ -94,15 +214,31 @@ class HomeScreen extends StatelessWidget {
                             const SizedBox(height: 20),
 
                             // Monthly Budget Status Widget
-                            _buildBudgetWidget(context, provider),
+                            _buildBudgetWidget(
+                              context,
+                              provider,
+                              activeMonth,
+                              currentMonth,
+                            ),
                             const SizedBox(height: 24),
 
                             // Recent Transactions Header
-                            _buildRecentTransactionsHeader(context),
+                            _buildRecentTransactionsHeader(
+                              context,
+                              activeMonth,
+                              currentMonth,
+                              scopedTxns,
+                            ),
                             const SizedBox(height: 12),
 
                             // Transactions List
-                            _buildTransactionList(context, provider),
+                            _buildTransactionList(
+                              context,
+                              provider,
+                              activeMonth,
+                              currentMonth,
+                              scopedTxns,
+                            ),
                             const SizedBox(height: 120), // Spacing for floating navbar
                           ],
                         ),
@@ -122,38 +258,44 @@ class HomeScreen extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: AppColor.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: AppColor.outlineVariant.withValues(alpha: 0.5),
+        Expanded(
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColor.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppColor.outlineVariant.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: const Center(
+                  child: Icon(
+                    Icons.account_balance_wallet_rounded,
+                    color: AppColor.primary,
+                    size: 20,
+                  ),
                 ),
               ),
-              child: const Center(
-                child: Icon(
-                  Icons.account_balance_wallet_rounded,
-                  color: AppColor.primary,
-                  size: 20,
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  'Home Dashboard',
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: AppColor.onSurface,
+                    letterSpacing: -0.2,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              'Home Dashboard',
-              style: GoogleFonts.outfit(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppColor.onSurface,
-                letterSpacing: -0.2,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
+        const SizedBox(width: 8),
         const UserAvatar(),
       ],
     );
@@ -190,8 +332,14 @@ class HomeScreen extends StatelessWidget {
     return streak;
   }
 
-  Widget _buildTrendPill(TransactionProvider provider) {
-    if (provider.transactions.isEmpty) {
+  Widget _buildTrendPill(
+    TransactionProvider provider,
+    DateTime? activeMonth,
+    DateTime currentMonth,
+    List<Transaction> scopedTxns,
+    MonthlySummary summary,
+  ) {
+    if (provider.isSyncing && provider.transactions.isEmpty) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
@@ -201,16 +349,14 @@ class HomeScreen extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              provider.isSyncing
-                  ? Icons.sync_rounded
-                  : Icons.check_circle_outline_rounded,
+            const Icon(
+              Icons.sync_rounded,
               color: AppColor.primary,
               size: 13,
             ),
             const SizedBox(width: 3),
             Text(
-              provider.isSyncing ? 'Syncing...' : 'Fresh account',
+              'Syncing...',
               style: GoogleFonts.inter(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
@@ -222,36 +368,49 @@ class HomeScreen extends StatelessWidget {
       );
     }
 
-    final now = DateTime.now();
-    final thisMonthStart = DateTime(now.year, now.month, 1);
-    final thisMonthEnd = DateTime(now.year, now.month + 1, 1);
-    final lastMonthStart = DateTime(now.year, now.month - 1, 1);
-    final lastMonthEnd = DateTime(now.year, now.month, 1);
-
-    final thisMonthSpent = provider
-        .getExpensesForTimeframe(startDate: thisMonthStart, endDate: thisMonthEnd)
-        .fold<double>(0.0, (s, t) => s + t.amount);
-
-    final lastMonthSpent = provider
-        .getExpensesForTimeframe(startDate: lastMonthStart, endDate: lastMonthEnd)
-        .fold<double>(0.0, (s, t) => s + t.amount);
-
     String trendLabel;
     IconData trendIcon;
     Color trendColor;
 
-    if (lastMonthSpent > 0) {
-      final changePct = ((thisMonthSpent - lastMonthSpent) / lastMonthSpent) * 100;
-      final isUp = changePct >= 0;
-      trendLabel = '${isUp ? '+' : ''}${changePct.toStringAsFixed(1)}% vs last mo';
-      trendIcon = isUp ? Icons.north_east_rounded : Icons.south_east_rounded;
-      trendColor = isUp ? AppColor.secondary : AppColor.primary;
+    if (activeMonth == null) {
+      if (scopedTxns.isEmpty) {
+        trendLabel = 'Fresh account';
+        trendIcon = Icons.check_circle_outline_rounded;
+        trendColor = AppColor.primary;
+      } else {
+        final pct = (summary.savingsRatio * 100).toInt();
+        trendLabel = pct > 0 ? '+$pct% saved' : 'All-time summary';
+        trendIcon = Icons.all_inclusive_rounded;
+        trendColor = AppColor.primary;
+      }
+    } else if (scopedTxns.isEmpty) {
+      final isCurrent = isSameCalendarMonth(activeMonth, currentMonth);
+      trendLabel = isCurrent ? 'Fresh month' : 'No activity';
+      trendIcon = isCurrent
+          ? Icons.auto_awesome_rounded
+          : Icons.info_outline_rounded;
+      trendColor = isCurrent ? AppColor.primary : AppColor.onSurfaceVariant;
     } else {
-      final netRatio = provider.savingsRatio;
-      final pct = (netRatio * 100).toInt();
-      trendLabel = pct > 0 ? '+$pct% saved' : '${DateFormat('MMM').format(now)} Active';
-      trendIcon = Icons.auto_awesome_rounded;
-      trendColor = AppColor.primary;
+      final prevMonth = DateTime(activeMonth.year, activeMonth.month - 1, 1);
+      final prevMonthSpent = provider.getExpenseForMonth(prevMonth);
+      final prevMonthShort = DateFormat('MMM').format(prevMonth);
+
+      if (prevMonthSpent > 0) {
+        final changePct =
+            ((summary.expense - prevMonthSpent) / prevMonthSpent) * 100;
+        final isUp = changePct >= 0;
+        trendLabel =
+            '${isUp ? '+' : ''}${changePct.toStringAsFixed(1)}% vs $prevMonthShort';
+        trendIcon = isUp ? Icons.north_east_rounded : Icons.south_east_rounded;
+        trendColor = isUp ? AppColor.secondary : AppColor.primary;
+      } else {
+        final pct = (summary.savingsRatio * 100).toInt();
+        trendLabel = pct > 0
+            ? '+$pct% saved'
+            : '${DateFormat('MMM').format(activeMonth)} Active';
+        trendIcon = Icons.auto_awesome_rounded;
+        trendColor = AppColor.primary;
+      }
     }
 
     return Container(
@@ -337,14 +496,23 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildHeroCard(BuildContext context, TransactionProvider provider) {
-    final hasTxns = provider.transactions.isNotEmpty;
-    final balanceVal = hasTxns ? provider.totalBalance : 0.00;
-    final incomeVal = hasTxns ? provider.totalIncome : 0.00;
-    final expenseVal = hasTxns ? provider.totalExpense : 0.00;
+  Widget _buildHeroCard(
+    BuildContext context,
+    TransactionProvider provider,
+    DateTime? activeMonth,
+    DateTime currentMonth,
+    List<Transaction> scopedTxns,
+    MonthlySummary summary,
+  ) {
+    final balanceVal = summary.netBalance;
+    final incomeVal = summary.income;
+    final expenseVal = summary.expense;
+    final heroLabel = activeMonth == null
+        ? 'ALL-TIME NET BALANCE'
+        : '${DateFormat('MMM yyyy').format(activeMonth).toUpperCase()} NET BALANCE';
 
-    // Real-time sparkline points based on cumulative balance progression
-    final chronological = List<Transaction>.from(provider.transactions)
+    // Real-time sparkline points based on cumulative balance progression within scope
+    final chronological = List<Transaction>.from(scopedTxns)
       ..sort((a, b) => a.date.compareTo(b.date));
 
     double runningBalance = 0.0;
@@ -412,7 +580,7 @@ class HomeScreen extends StatelessWidget {
                 children: [
                   Flexible(
                     child: Text(
-                      'TOTAL NET BALANCE',
+                      heroLabel,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
                         fontSize: 11,
@@ -423,7 +591,13 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _buildTrendPill(provider),
+                  _buildTrendPill(
+                    provider,
+                    activeMonth,
+                    currentMonth,
+                    scopedTxns,
+                    summary,
+                  ),
                 ],
               ),
 
@@ -976,12 +1150,22 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildBudgetWidget(BuildContext context, TransactionProvider provider) {
+  Widget _buildBudgetWidget(
+    BuildContext context,
+    TransactionProvider provider,
+    DateTime? activeMonth,
+    DateTime currentMonth,
+  ) {
     final hasBudget = provider.hasMonthlyBudget;
     final budget = provider.monthlyBudget;
-    final spent = provider.thisMonthExpense;
-    final ratio = provider.thisMonthBudgetRatio;
+    final budgetMonth = activeMonth ?? currentMonth;
+    final spent = provider.getExpenseForMonth(budgetMonth);
+    final ratio = provider.getBudgetRatioForMonth(budgetMonth);
     final percent = (ratio * 100).toInt();
+    final budgetTitle = activeMonth == null ||
+            isSameCalendarMonth(activeMonth, currentMonth)
+        ? 'Monthly Budget'
+        : 'Monthly Budget (${DateFormat('MMM yyyy').format(activeMonth)})';
 
     return InkWell(
       onTap: () => _showBudgetGoalsSheet(context, provider),
@@ -1021,7 +1205,7 @@ class HomeScreen extends StatelessWidget {
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          'Monthly Budget',
+                          budgetTitle,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
                             fontSize: 14,
@@ -1096,31 +1280,41 @@ class HomeScreen extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                RichText(
-                  text: TextSpan(
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: AppColor.onSurfaceVariant,
-                    ),
-                    children: [
-                      TextSpan(
-                        text: CurrencyFormatter.format(spent),
-                        style: GoogleFonts.inter(
-                          fontWeight: FontWeight.w600,
-                          color: AppColor.onSurface,
-                        ),
+                Flexible(
+                  child: RichText(
+                    overflow: TextOverflow.ellipsis,
+                    text: TextSpan(
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: AppColor.onSurfaceVariant,
                       ),
-                      const TextSpan(text: ' spent'),
-                    ],
+                      children: [
+                        TextSpan(
+                          text: CurrencyFormatter.format(spent),
+                          style: GoogleFonts.inter(
+                            fontWeight: FontWeight.w600,
+                            color: AppColor.onSurface,
+                          ),
+                        ),
+                        const TextSpan(text: ' spent'),
+                      ],
+                    ),
                   ),
                 ),
-                Text(
-                  hasBudget
-                      ? '${CurrencyFormatter.format(budget)} budget'
-                      : 'Tap to set budget',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    color: hasBudget ? AppColor.onSurfaceVariant : AppColor.primary,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    hasBudget
+                        ? '${CurrencyFormatter.format(budget)} budget'
+                        : 'Tap to set budget',
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: hasBudget
+                          ? AppColor.onSurfaceVariant
+                          : AppColor.primary,
+                    ),
                   ),
                 ),
               ],
@@ -1131,13 +1325,23 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildRecentTransactionsHeader(BuildContext context) {
+  Widget _buildRecentTransactionsHeader(
+    BuildContext context,
+    DateTime? activeMonth,
+    DateTime currentMonth,
+    List<Transaction> scopedTxns,
+  ) {
+    final headerTitle = activeMonth == null ||
+            isSameCalendarMonth(activeMonth, currentMonth)
+        ? 'Recent Transactions'
+        : '${DateFormat('MMM yyyy').format(activeMonth)} Transactions';
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Flexible(
           child: Text(
-            'Recent Transactions',
+            headerTitle,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.outfit(
               fontSize: 18,
@@ -1149,8 +1353,15 @@ class HomeScreen extends StatelessWidget {
         ),
         InkWell(
           onTap: () {
-            final navState = context.findAncestorStateOfType<MainNavigationScreenState>();
-            navState?.navigateToTab(2);
+            final navState =
+                context.findAncestorStateOfType<MainNavigationScreenState>();
+            if (activeMonth != null &&
+                (scopedTxns.isNotEmpty ||
+                    !isSameCalendarMonth(activeMonth, currentMonth))) {
+              navState?.navigateToActivity(month: activeMonth);
+            } else {
+              navState?.navigateToTab(2);
+            }
           },
           child: Row(
             children: [
@@ -1174,8 +1385,14 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildTransactionList(BuildContext context, TransactionProvider provider) {
-    final list = provider.transactions;
+  Widget _buildTransactionList(
+    BuildContext context,
+    TransactionProvider provider,
+    DateTime? activeMonth,
+    DateTime currentMonth,
+    List<Transaction> scopedTxns,
+  ) {
+    final list = scopedTxns;
 
     if (list.isNotEmpty) {
       final items = list.take(5).toList();
@@ -1213,7 +1430,7 @@ class HomeScreen extends StatelessWidget {
       );
     }
 
-    if (provider.isSyncing) {
+    if (provider.isSyncing && provider.transactions.isEmpty) {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
@@ -1247,6 +1464,27 @@ class HomeScreen extends StatelessWidget {
       );
     }
 
+    final bool hasHistoryInOtherMonths =
+        activeMonth != null && provider.transactions.isNotEmpty;
+    final String emptyTitle;
+    final String emptySubtitle;
+    if (activeMonth == null) {
+      emptyTitle = 'No transactions yet';
+      emptySubtitle =
+          'Your ledger is fresh and ready. Tap + below to add your first transaction or scan a bill.';
+    } else if (isSameCalendarMonth(activeMonth, currentMonth)) {
+      emptyTitle = 'No transactions for this month';
+      emptySubtitle = hasHistoryInOtherMonths
+          ? 'Starting fresh for ${DateFormat('MMMM yyyy').format(activeMonth)}. Tap + below to add a transaction, or use the month filter above to browse past months.'
+          : 'Your ${DateFormat('MMMM').format(activeMonth)} ledger is fresh and ready. Tap + below to add your first transaction or scan a bill.';
+    } else {
+      final monthLabel = DateFormat('MMMM yyyy').format(activeMonth);
+      emptyTitle = 'No transactions for $monthLabel';
+      emptySubtitle = hasHistoryInOtherMonths
+          ? 'No transactions were recorded in $monthLabel. Use the month filter above to check other months.'
+          : 'Your ledger has no transactions for $monthLabel.';
+    }
+
     // Fresh Empty State
     return Container(
       width: double.infinity,
@@ -1263,7 +1501,7 @@ class HomeScreen extends StatelessWidget {
           Container(
             width: 52,
             height: 52,
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               shape: BoxShape.circle,
               color: AppColor.surfaceContainerHighest,
             ),
@@ -1275,7 +1513,8 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'No transactions yet',
+            emptyTitle,
+            textAlign: TextAlign.center,
             style: GoogleFonts.outfit(
               fontSize: 16,
               fontWeight: FontWeight.w600,
@@ -1284,7 +1523,7 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Your ledger is fresh and ready. Tap + below to add your first transaction or scan a bill.',
+            emptySubtitle,
             textAlign: TextAlign.center,
             style: GoogleFonts.inter(
               fontSize: 12,
@@ -1292,6 +1531,38 @@ class HomeScreen extends StatelessWidget {
               height: 1.4,
             ),
           ),
+          if (hasHistoryInOtherMonths) ...[
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              key: const Key('browse_past_months_button'),
+              onPressed: () => _openMonthPicker(context, provider, currentMonth),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(
+                  color: AppColor.primary.withValues(alpha: 0.6),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+              ),
+              icon: const Icon(
+                Icons.calendar_month_rounded,
+                size: 16,
+                color: AppColor.primary,
+              ),
+              label: Text(
+                'Browse Past Months',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColor.primary,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

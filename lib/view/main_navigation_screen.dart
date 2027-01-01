@@ -19,23 +19,32 @@ class MainNavigationScreen extends StatefulWidget {
 
 class MainNavigationScreenState extends State<MainNavigationScreen> {
   late int _selectedIndex;
-
-  final List<Widget> _pages = const [
-    HomeScreen(),
-    StatsScreen(),
-    ExpenseScreen(),
-    ProfileScreen(),
-  ];
+  final GlobalKey<ExpenseScreenState> _expenseScreenKey =
+      GlobalKey<ExpenseScreenState>();
+  late final List<Widget> _pages;
 
   @override
   void initState() {
     super.initState();
     _selectedIndex = widget.initialIndex;
+    _pages = [
+      const HomeScreen(),
+      const StatsScreen(),
+      ExpenseScreen(key: _expenseScreenKey),
+      const ProfileScreen(),
+    ];
   }
 
   void navigateToTab(int index) {
     if (index >= 0 && index < _pages.length) {
       setState(() => _selectedIndex = index);
+    }
+  }
+
+  void navigateToActivity({DateTime? month}) {
+    setState(() => _selectedIndex = 2);
+    if (month != null) {
+      _expenseScreenKey.currentState?.filterByMonth(month, showAllFlows: true);
     }
   }
 

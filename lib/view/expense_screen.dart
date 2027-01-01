@@ -9,6 +9,7 @@ import '../utilities/app_theme.dart';
 import '../utilities/currency_formatter.dart';
 import '../utilities/export_helper.dart';
 import '../utilities/transaction_provider.dart';
+import '../widgets/month_filter_widgets.dart';
 import '../widgets/user_avatar.dart';
 import 'add_transaction_screen.dart';
 
@@ -18,14 +19,60 @@ class ExpenseScreen extends StatefulWidget {
   const ExpenseScreen({super.key});
 
   @override
-  State<ExpenseScreen> createState() => _ExpenseScreenState();
+  State<ExpenseScreen> createState() => ExpenseScreenState();
 }
 
-class _ExpenseScreenState extends State<ExpenseScreen> {
+class ExpenseScreenState extends State<ExpenseScreen> {
   final TextEditingController _searchController = TextEditingController();
   LedgerTimeFilter _timeFilter = LedgerTimeFilter.all;
   TransactionType? _typeFilter = TransactionType.expense; // default Expenses only
   DateTimeRange? _customRange;
+  DateTime _selectedMonth = normalizeCalendarMonth(DateTime.now());
+
+  void filterByMonth(DateTime month, {bool showAllFlows = false}) {
+    if (!mounted) return;
+    setState(() {
+      _timeFilter = LedgerTimeFilter.monthly;
+      _selectedMonth = normalizeCalendarMonth(month);
+      if (showAllFlows) {
+        _typeFilter = null;
+      }
+    });
+  }
+
+  DateTime _resolveMaxSelectableMonth(
+    DateTime currentMonth,
+    List<Transaction> transactions,
+  ) {
+    DateTime maxMonth = currentMonth;
+    for (final tx in transactions) {
+      final m = normalizeCalendarMonth(tx.date);
+      if (m.isAfter(maxMonth)) {
+        maxMonth = m;
+      }
+    }
+    return maxMonth;
+  }
+
+  Future<void> _pickMonth(TransactionProvider provider) async {
+    final result = await MonthPickerSheet.show(
+      context,
+      selectedMonth: _timeFilter == LedgerTimeFilter.monthly
+          ? _selectedMonth
+          : null,
+      transactions: provider.transactions,
+      allowAllTime: true,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.isAllTime) {
+        _timeFilter = LedgerTimeFilter.all;
+      } else if (result.month != null) {
+        _selectedMonth = normalizeCalendarMonth(result.month!);
+        _timeFilter = LedgerTimeFilter.monthly;
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -85,7 +132,9 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       result = result.where((tx) => !tx.date.isBefore(weekStart)).toList();
     } else if (_timeFilter == LedgerTimeFilter.monthly) {
       result = result
-          .where((tx) => tx.date.year == now.year && tx.date.month == now.month)
+          .where((tx) =>
+              tx.date.year == _selectedMonth.year &&
+              tx.date.month == _selectedMonth.month)
           .toList();
     } else if (_timeFilter == LedgerTimeFilter.custom && _customRange != null) {
       final start = DateTime(
@@ -195,7 +244,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                           children: [
                             const SizedBox(height: 12),
                             // Search and Filter Hub
-                            _buildSearchAndFilters(context),
+                            _buildSearchAndFilters(context, provider),
                             const SizedBox(height: 16),
 
                             // Monthly Aggregate Summary Strip
@@ -337,7 +386,16 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     );
   }
 
-  Widget _buildSearchAndFilters(BuildContext context) {
+  Widget _buildSearchAndFilters(
+    BuildContext context,
+    TransactionProvider provider,
+  ) {
+    final currentMonth = normalizeCalendarMonth(DateTime.now());
+    final maxMonth = _resolveMaxSelectableMonth(
+      currentMonth,
+      provider.transactions,
+    );
+    final canGoNext = _selectedMonth.isBefore(maxMonth);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -416,7 +474,17 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
               const SizedBox(width: 8),
               _buildFilterChip('Weekly', LedgerTimeFilter.weekly),
               const SizedBox(width: 8),
-              _buildFilterChip('Monthly', LedgerTimeFilter.monthly),
+              _buildFilterChip(
+                'Monthly',
+                LedgerTimeFilter.monthly,
+                onCustomTap: () {
+                  if (_timeFilter != LedgerTimeFilter.monthly) {
+                    setState(() => _timeFilter = LedgerTimeFilter.monthly);
+                  } else {
+                    _pickMonth(provider);
+                  }
+                },
+              ),
               const SizedBox(width: 8),
               _buildFilterChip(
                 _timeFilter == LedgerTimeFilter.custom && _customRange != null
@@ -480,6 +548,29 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
             ],
           ),
         ),
+        if (_timeFilter == LedgerTimeFilter.monthly) ...[
+          const SizedBox(height: 12),
+          MonthNavigatorBar(
+            selectedMonth: _selectedMonth,
+            currentMonth: currentMonth,
+            onPreviousMonth: () => setState(() {
+              _selectedMonth =
+                  DateTime(_selectedMonth.year, _selectedMonth.month - 1, 1);
+            }),
+            onNextMonth: canGoNext
+                ? () => setState(() {
+                      _selectedMonth = DateTime(
+                        _selectedMonth.year,
+                        _selectedMonth.month + 1,
+                        1,
+                      );
+                    })
+                : null,
+            onSelectMonthTap: () => _pickMonth(provider),
+            onResetToCurrentMonth: () =>
+                setState(() => _selectedMonth = currentMonth),
+          ),
+        ],
       ],
     );
   }
@@ -524,18 +615,23 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
   Widget _buildAggregateSummary(TransactionProvider provider) {
     final now = DateTime.now();
-    final monthName = DateFormat('MMMM').format(now);
-    final thisMonthStart = DateTime(now.year, now.month, 1);
-    final thisMonthEnd = DateTime(now.year, now.month + 1, 1);
-    final lastMonthStart = DateTime(now.year, now.month - 1, 1);
-    final lastMonthEnd = DateTime(now.year, now.month, 1);
+    final targetMonth = _timeFilter == LedgerTimeFilter.monthly
+        ? _selectedMonth
+        : normalizeCalendarMonth(now);
+    final monthName = targetMonth.year == now.year
+        ? DateFormat('MMMM').format(targetMonth)
+        : DateFormat('MMM yyyy').format(targetMonth);
+    final thisMonthStart = DateTime(targetMonth.year, targetMonth.month, 1);
+    final thisMonthEnd = DateTime(targetMonth.year, targetMonth.month + 1, 1);
+    final lastMonthStart = DateTime(targetMonth.year, targetMonth.month - 1, 1);
+    final lastMonthEnd = DateTime(targetMonth.year, targetMonth.month, 1);
 
     final thisMonthTxns = provider.transactions
         .where((tx) =>
             !tx.date.isBefore(thisMonthStart) && tx.date.isBefore(thisMonthEnd))
         .toList();
     final count = thisMonthTxns.length;
-    final spent = provider.thisMonthExpense;
+    final spent = provider.getExpenseForMonth(targetMonth);
     final lastMonthSpent = provider
         .getExpensesForTimeframe(
           startDate: lastMonthStart,
@@ -560,7 +656,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     } else if (thisMonthTxns.isNotEmpty) {
       trendIcon = Icons.auto_awesome_rounded;
       trendColor = AppColor.primary;
-      trendLabel = '${DateFormat('MMM').format(now)} active';
+      trendLabel = '${DateFormat('MMM').format(targetMonth)} active';
     } else {
       trendIcon = Icons.info_outline_rounded;
       trendColor = AppColor.onSurfaceVariant;
@@ -818,6 +914,16 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   }
 
   Widget _buildEmptyState(BuildContext context) {
+    final bool isMonthlyEmpty = _timeFilter == LedgerTimeFilter.monthly &&
+        _searchController.text.trim().isEmpty;
+    final String monthLabel = DateFormat('MMMM yyyy').format(_selectedMonth);
+    final String emptyTitle = isMonthlyEmpty
+        ? 'No transactions for $monthLabel'
+        : 'No transactions found';
+    final String emptySubtitle = isMonthlyEmpty
+        ? 'No entries recorded in $monthLabel. Tap below to add one or switch months above.'
+        : 'Your activity ledger is fresh. Tap below or scan a receipt to record your first transaction.';
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
@@ -832,7 +938,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
           Container(
             width: 56,
             height: 56,
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               shape: BoxShape.circle,
               color: AppColor.surfaceContainerHighest,
             ),
@@ -844,7 +950,8 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
           ),
           const SizedBox(height: 14),
           Text(
-            'No transactions found',
+            emptyTitle,
+            textAlign: TextAlign.center,
             style: GoogleFonts.outfit(
               fontSize: 17,
               fontWeight: FontWeight.w600,
@@ -853,7 +960,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Your activity ledger is fresh. Tap below or scan a receipt to record your first transaction.',
+            emptySubtitle,
             textAlign: TextAlign.center,
             style: GoogleFonts.inter(
               fontSize: 12,

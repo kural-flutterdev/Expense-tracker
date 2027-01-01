@@ -9,6 +9,7 @@ import '../utilities/app_theme.dart';
 import '../utilities/currency_formatter.dart';
 import '../utilities/export_helper.dart';
 import '../utilities/transaction_provider.dart';
+import '../widgets/month_filter_widgets.dart';
 import '../widgets/user_avatar.dart';
 
 enum TimeframeOption {
@@ -16,6 +17,7 @@ enum TimeframeOption {
   lastMonth,
   yearly,
   allTime,
+  specificMonth,
 }
 
 class TimeframeConfig {
@@ -48,6 +50,7 @@ class _StatsScreenState extends State<StatsScreen> {
   bool _sortDescending = true;
   bool _showTwelveMonths = false;
   DateTime? _selectedPulseMonth;
+  DateTime _customMonth = normalizeCalendarMonth(DateTime.now());
 
   List<TimeframeConfig> _getTimeframeConfigs() {
     final now = DateTime.now();
@@ -88,14 +91,35 @@ class _StatsScreenState extends State<StatsScreen> {
     ];
   }
 
-  void _showTimeframeMenu(List<TimeframeConfig> configs) {
+  TimeframeConfig _resolveCurrentConfig(List<TimeframeConfig> configs) {
+    if (_selectedOption == TimeframeOption.specificMonth) {
+      final monthLabel = DateFormat('MMM yyyy').format(_customMonth);
+      return TimeframeConfig(
+        option: TimeframeOption.specificMonth,
+        label: monthLabel,
+        cardTitle: 'TOTAL SPENT IN ${monthLabel.toUpperCase()}',
+        startDate: DateTime(_customMonth.year, _customMonth.month, 1),
+        endDate: DateTime(_customMonth.year, _customMonth.month + 1, 1),
+      );
+    }
+    return configs.firstWhere(
+      (c) => c.option == _selectedOption,
+      orElse: () => configs.first,
+    );
+  }
+
+  void _showTimeframeMenu(
+    List<TimeframeConfig> configs,
+    TransactionProvider provider,
+  ) {
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColor.surfaceContainer,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
+      builder: (sheetContext) {
+        final isSpecific = _selectedOption == TimeframeOption.specificMonth;
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
@@ -114,6 +138,46 @@ class _StatsScreenState extends State<StatsScreen> {
                 ),
                 const SizedBox(height: 16),
                 ...configs.map((cfg) => _buildTimeframeTile(cfg)),
+                ListTile(
+                  key: const Key('timeframe_option_specificMonth'),
+                  onTap: () async {
+                    Navigator.pop(sheetContext);
+                    final picked = await MonthPickerSheet.show(
+                      context,
+                      selectedMonth: isSpecific
+                          ? _customMonth
+                          : normalizeCalendarMonth(DateTime.now()),
+                      transactions: provider.transactions,
+                      allowAllTime: false,
+                    );
+                    if (picked != null && picked.month != null && mounted) {
+                      setState(() {
+                        _customMonth = normalizeCalendarMonth(picked.month!);
+                        _selectedOption = TimeframeOption.specificMonth;
+                        _selectedPulseMonth = _customMonth;
+                        _selectedBarIndex = 0;
+                        _userSelectedBar = false;
+                      });
+                    }
+                  },
+                  title: Text(
+                    isSpecific
+                        ? 'Month: ${DateFormat('MMMM yyyy').format(_customMonth)}'
+                        : 'Pick Specific Month...',
+                    style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: isSpecific ? FontWeight.w600 : FontWeight.w500,
+                      color: isSpecific ? AppColor.primary : AppColor.onSurface,
+                    ),
+                  ),
+                  trailing: Icon(
+                    Icons.calendar_month_rounded,
+                    color: isSpecific
+                        ? AppColor.primary
+                        : AppColor.onSurfaceVariant,
+                    size: 20,
+                  ),
+                ),
               ],
             ),
           ),
@@ -184,6 +248,13 @@ class _StatsScreenState extends State<StatsScreen> {
           days = (today.difference(startDay).inDays + 1).clamp(1, 36500);
         }
         break;
+      case TimeframeOption.specificMonth:
+        if (_customMonth.year == now.year && _customMonth.month == now.month) {
+          days = now.day.clamp(1, 31);
+        } else {
+          days = DateTime(_customMonth.year, _customMonth.month + 1, 0).day;
+        }
+        break;
     }
     final avg = (totalSpent / days).round();
     return '${CurrencyFormatter.symbol}$avg / day avg';
@@ -192,10 +263,7 @@ class _StatsScreenState extends State<StatsScreen> {
   @override
   Widget build(BuildContext context) {
     final configs = _getTimeframeConfigs();
-    final currentConfig = configs.firstWhere(
-      (c) => c.option == _selectedOption,
-      orElse: () => configs.first,
-    );
+    final currentConfig = _resolveCurrentConfig(configs);
 
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
@@ -267,11 +335,15 @@ class _StatsScreenState extends State<StatsScreen> {
                         children: [
                           const SizedBox(height: 12),
                           // Header Title & Timeframe Selector
-                          _buildTitleRow(currentConfig, configs),
+                          _buildTitleRow(currentConfig, configs, provider),
                           const SizedBox(height: 20),
 
                           // Spending Hero Metric Card
                           _buildHeroMetricCard(totalSpent, currentConfig, txns),
+                          const SizedBox(height: 20),
+
+                          // Interactive 5-Bar Vertical Distribution Chart
+                          _buildBarChartCard(categories, totalSpent),
                           const SizedBox(height: 20),
 
                           // Months Graph (6M / 12M Spending Trend)
@@ -280,10 +352,6 @@ class _StatsScreenState extends State<StatsScreen> {
 
                           // Month-over-Month Pulse Overview Card
                           _buildMonthOverMonthPulseCard(provider),
-                          const SizedBox(height: 20),
-
-                          // Interactive 5-Bar Vertical Distribution Chart
-                          _buildBarChartCard(categories, totalSpent),
                           const SizedBox(height: 24),
 
                           // Top Spending Categories Breakdown
@@ -377,7 +445,11 @@ class _StatsScreenState extends State<StatsScreen> {
     );
   }
 
-  Widget _buildTitleRow(TimeframeConfig currentConfig, List<TimeframeConfig> configs) {
+  Widget _buildTitleRow(
+    TimeframeConfig currentConfig,
+    List<TimeframeConfig> configs,
+    TransactionProvider provider,
+  ) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -410,7 +482,7 @@ class _StatsScreenState extends State<StatsScreen> {
         const SizedBox(width: 8),
         InkWell(
           key: const Key('stats_timeframe_selector'),
-          onTap: () => _showTimeframeMenu(configs),
+          onTap: () => _showTimeframeMenu(configs, provider),
           borderRadius: BorderRadius.circular(999),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
@@ -468,15 +540,19 @@ class _StatsScreenState extends State<StatsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                config.cardTitle,
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColor.onSurfaceVariant,
-                  letterSpacing: 0.8,
+              Expanded(
+                child: Text(
+                  config.cardTitle,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColor.onSurfaceVariant,
+                    letterSpacing: 0.8,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               const Icon(Icons.insights_rounded, color: AppColor.primary, size: 20),
             ],
           ),
